@@ -53,6 +53,22 @@
             "default": [],
             "description": "Extra arguments passed to the operator container (e.g., '--zap-encoder=json')."
         },
+        "podLabels": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "string"
+            },
+            "default": {},
+            "description": "Extra labels added to the operator pod."
+        },
+        "podAnnotations": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "string"
+            },
+            "default": {},
+            "description": "Extra annotations added to the operator pod."
+        },
         "containerSecurityContext": {
             "type": "object",
             "properties": {

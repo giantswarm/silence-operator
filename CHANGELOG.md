@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [Helm] Add `podLabels` and `podAnnotations` to set extra labels and annotations on the operator pod.
+
 ## [0.22.0] - 2026-11-05
 
 ### Added
