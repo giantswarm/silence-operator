@@ -281,7 +281,9 @@ func main() {
 		setupLog.Error(err, "unable to create controller", "controller", "Silence")
 		os.Exit(1)
 	}
-	if err = controller.NewSilenceV2Reconciler(mgr.GetClient(), silenceService, tenancyHelper, enforcer, mgr.GetEventRecorderFor("silence-operator")).
+	// The replacement, GetEventRecorder, uses the events.k8s.io API, which needs additional RBAC.
+	recorder := mgr.GetEventRecorderFor("silence-operator") //nolint:staticcheck // SA1019
+	if err = controller.NewSilenceV2Reconciler(mgr.GetClient(), silenceService, tenancyHelper, enforcer, recorder).
 		SetupWithManager(mgr, cfg); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "SilenceV2")
 		os.Exit(1)

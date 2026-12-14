@@ -24,6 +24,7 @@ package enforce
 
 import (
 	"os"
+	"slices"
 
 	"github.com/pkg/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -89,7 +90,7 @@ type Enforcer struct {
 // an invalid matcher so that misconfiguration surfaces at startup rather than
 // at reconcile time.
 func LoadFromFile(path string) (*Enforcer, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- path comes from the --enforcement-config flag
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to read enforcement config %q", path)
 	}
@@ -185,35 +186,30 @@ func (e *Enforcer) MatchersFor(namespaceName string, namespaceLabels map[string]
 	return nil, false
 }
 
-// ApplyEnforcedMatchers overwrites, on the given silence, any matcher whose Name
-// collides with an enforced matcher, then appends all enforced matchers. It
-// returns the names of the matchers it replaced (deduplicated) so the caller can
-// surface that a tenant-supplied matcher was overridden. Enforcement is
-// authoritative: a tenant cannot override an enforced matcher.
+// ApplyEnforcedMatchers appends the enforced matchers to the given silence. All
+// existing matchers are kept: Alertmanager combines matchers with AND, so adding
+// matchers can only narrow a silence, whereas dropping one could widen it. An
+// enforced matcher that is already present is not added twice.
+//
+// It returns the deduplicated names of existing matchers that share a label with
+// an enforced matcher but differ from it, so the caller can warn that the
+// silence may mute fewer alerts than intended, or none at all.
 func ApplyEnforcedMatchers(s *alertmanager.Silence, enforced []alertmanager.Matcher) []string {
-	if len(enforced) == 0 {
-		return nil
-	}
-
-	enforcedNames := make(map[string]struct{}, len(enforced))
-	for _, m := range enforced {
-		enforcedNames[m.Name] = struct{}{}
-	}
-
-	var replaced []string
-	seen := make(map[string]struct{})
-	kept := make([]alertmanager.Matcher, 0, len(s.Matchers)+len(enforced))
+	var conflicts []string
 	for _, m := range s.Matchers {
-		if _, collides := enforcedNames[m.Name]; collides {
-			if _, dup := seen[m.Name]; !dup {
-				seen[m.Name] = struct{}{}
-				replaced = append(replaced, m.Name)
-			}
-			continue
+		sameLabel := func(e alertmanager.Matcher) bool { return e.Name == m.Name }
+		if slices.ContainsFunc(enforced, sameLabel) &&
+			!slices.Contains(enforced, m) &&
+			!slices.Contains(conflicts, m.Name) {
+			conflicts = append(conflicts, m.Name)
 		}
-		kept = append(kept, m)
 	}
 
-	s.Matchers = append(kept, enforced...)
-	return replaced
+	for _, m := range enforced {
+		if !slices.Contains(s.Matchers, m) {
+			s.Matchers = append(s.Matchers, m)
+		}
+	}
+
+	return conflicts
 }

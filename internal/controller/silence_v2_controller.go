@@ -58,7 +58,7 @@ type SilenceV2Reconciler struct {
 	// enforcement config is provided, in which case enforcement is skipped.
 	enforcer *enforce.Enforcer
 	// recorder emits Kubernetes Events on the Silence resource (e.g. when an
-	// enforced matcher overrides a user-supplied one). May be nil.
+	// enforced matcher conflicts with a user-supplied one). May be nil.
 	recorder record.EventRecorder
 }
 
@@ -247,10 +247,10 @@ func (r *SilenceV2Reconciler) calculateSilenceTimes(silence *v1alpha2.Silence) (
 // applyEnforcement injects the first matching rule's enforced matchers (and,
 // when a namespaceMatcherLabel is configured, an authoritative namespace
 // matcher) into the Alertmanager silence when the silence's namespace matches an
-// enforcement rule. It is a no-op when no enforcer is configured. When
-// enforcement overrides a user-supplied matcher, a warning is logged and a
-// Kubernetes Event is emitted on the Silence so the owner can see why the
-// silence was modified.
+// enforcement rule. It is a no-op when no enforcer is configured. User-supplied
+// matchers are always kept. When one conflicts with an enforced matcher on the
+// same label, this is logged and a Kubernetes Event is emitted on the Silence so
+// the owner can see why it mutes fewer alerts than expected.
 func (r *SilenceV2Reconciler) applyEnforcement(ctx context.Context, silence *v1alpha2.Silence, alertmanagerSilence *alertmanager.Silence) error {
 	if r.enforcer == nil {
 		return nil
@@ -269,13 +269,13 @@ func (r *SilenceV2Reconciler) applyEnforcement(ctx context.Context, silence *v1a
 		return nil
 	}
 
-	replaced := enforce.ApplyEnforcedMatchers(alertmanagerSilence, enforced)
-	if len(replaced) > 0 {
-		logger.Info("Enforcement overrode user-supplied matchers",
-			"namespace", silence.Namespace, "name", silence.Name, "overriddenMatchers", replaced)
+	conflicts := enforce.ApplyEnforcedMatchers(alertmanagerSilence, enforced)
+	if len(conflicts) > 0 {
+		logger.Info("User-supplied matchers conflict with enforced matchers",
+			"namespace", silence.Namespace, "name", silence.Name, "conflictingMatchers", conflicts)
 		if r.recorder != nil {
 			r.recorder.Eventf(silence, corev1.EventTypeWarning, "MatcherOverridden",
-				"Enforcement overrode matcher(s) %v with enforced values", replaced)
+				"Matcher(s) on label(s) %v are combined with enforced matchers on the same label(s); the silence only mutes alerts satisfying both, which may be none", conflicts)
 		}
 	}
 

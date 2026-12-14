@@ -27,6 +27,16 @@ import (
 	"github.com/giantswarm/silence-operator/pkg/alertmanager"
 )
 
+const (
+	testNamespace  = "namespace"
+	testTier       = "tier"
+	testClusterID  = "cluster_id"
+	testCluster    = "prod"
+	testSeverity   = "severity"
+	testAlertLabel = "alertname"
+	testAlert      = "Foo"
+)
+
 func labelSelector(matchLabels map[string]string) metav1.LabelSelector {
 	return metav1.LabelSelector{MatchLabels: matchLabels}
 }
@@ -63,8 +73,8 @@ rules:
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if e.namespaceMatcherLabel != "namespace" {
-		t.Errorf("namespaceMatcherLabel = %q, want %q", e.namespaceMatcherLabel, "namespace")
+	if e.namespaceMatcherLabel != testNamespace {
+		t.Errorf("namespaceMatcherLabel = %q, want %q", e.namespaceMatcherLabel, testNamespace)
 	}
 	if len(e.rules) != 2 {
 		t.Fatalf("len(rules) = %d, want 2", len(e.rules))
@@ -171,16 +181,16 @@ rules:
 
 func TestMatchersFor(t *testing.T) {
 	e, err := newEnforcer(FileConfig{
-		NamespaceMatcherLabel: "namespace",
+		NamespaceMatcherLabel: testNamespace,
 		Rules: []RuleConfig{
 			{
-				NamespaceSelector: labelSelector(map[string]string{"tier": "gold"}),
+				NamespaceSelector: labelSelector(map[string]string{testTier: "gold"}),
 				Matchers: []MatcherConfig{
-					{Name: "cluster_id", Value: "prod", MatchType: "="},
+					{Name: testClusterID, Value: testCluster, MatchType: "="},
 				},
 			},
 			{
-				NamespaceSelector: labelSelector(map[string]string{"tier": "silver"}),
+				NamespaceSelector: labelSelector(map[string]string{testTier: "silver"}),
 			},
 		},
 	})
@@ -198,26 +208,26 @@ func TestMatchersFor(t *testing.T) {
 		{
 			name:      "matches first rule with custom matcher",
 			nsName:    "team-a",
-			nsLabels:  map[string]string{"tier": "gold"},
+			nsLabels:  map[string]string{testTier: "gold"},
 			wantMatch: true,
 			wantValues: []alertmanager.Matcher{
-				{Name: "namespace", Value: "team-a", IsEqual: true},
-				{Name: "cluster_id", Value: "prod", IsEqual: true},
+				{Name: testNamespace, Value: "team-a", IsEqual: true},
+				{Name: testClusterID, Value: testCluster, IsEqual: true},
 			},
 		},
 		{
 			name:      "matches second rule, namespace matcher only",
 			nsName:    "team-b",
-			nsLabels:  map[string]string{"tier": "silver"},
+			nsLabels:  map[string]string{testTier: "silver"},
 			wantMatch: true,
 			wantValues: []alertmanager.Matcher{
-				{Name: "namespace", Value: "team-b", IsEqual: true},
+				{Name: testNamespace, Value: "team-b", IsEqual: true},
 			},
 		},
 		{
 			name:      "no rule matches",
 			nsName:    "team-c",
-			nsLabels:  map[string]string{"tier": "bronze"},
+			nsLabels:  map[string]string{testTier: "bronze"},
 			wantMatch: false,
 		},
 	}
@@ -273,7 +283,7 @@ func TestMatchersFor_NoNamespaceMatcherWhenLabelEmpty(t *testing.T) {
 		Rules: []RuleConfig{
 			{
 				NamespaceSelector: labelSelector(map[string]string{"team": "platform"}),
-				Matchers:          []MatcherConfig{{Name: "cluster_id", Value: "prod", MatchType: "="}},
+				Matchers:          []MatcherConfig{{Name: testClusterID, Value: testCluster, MatchType: "="}},
 			},
 		},
 	})
@@ -285,7 +295,7 @@ func TestMatchersFor_NoNamespaceMatcherWhenLabelEmpty(t *testing.T) {
 	if !matched {
 		t.Fatal("expected match")
 	}
-	want := []alertmanager.Matcher{{Name: "cluster_id", Value: "prod", IsEqual: true}}
+	want := []alertmanager.Matcher{{Name: testClusterID, Value: testCluster, IsEqual: true}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("matchers = %+v, want %+v (no namespace matcher)", got, want)
 	}
@@ -293,61 +303,98 @@ func TestMatchersFor_NoNamespaceMatcherWhenLabelEmpty(t *testing.T) {
 
 func TestApplyEnforcedMatchers(t *testing.T) {
 	tests := []struct {
-		name         string
-		existing     []alertmanager.Matcher
-		enforced     []alertmanager.Matcher
-		wantMatchers []alertmanager.Matcher
-		wantReplaced []string
+		name          string
+		existing      []alertmanager.Matcher
+		enforced      []alertmanager.Matcher
+		wantMatchers  []alertmanager.Matcher
+		wantConflicts []string
 	}{
 		{
 			name:     "appends when no collision",
-			existing: []alertmanager.Matcher{{Name: "alertname", Value: "Foo", IsEqual: true}},
-			enforced: []alertmanager.Matcher{{Name: "namespace", Value: "a", IsEqual: true}},
+			existing: []alertmanager.Matcher{{Name: testAlertLabel, Value: testAlert, IsEqual: true}},
+			enforced: []alertmanager.Matcher{{Name: testNamespace, Value: "a", IsEqual: true}},
 			wantMatchers: []alertmanager.Matcher{
-				{Name: "alertname", Value: "Foo", IsEqual: true},
-				{Name: "namespace", Value: "a", IsEqual: true},
+				{Name: testAlertLabel, Value: testAlert, IsEqual: true},
+				{Name: testNamespace, Value: "a", IsEqual: true},
 			},
-			wantReplaced: nil,
+			wantConflicts: nil,
 		},
 		{
-			name: "overrides colliding user matcher",
+			name: "keeps user matcher conflicting with the namespace matcher",
 			existing: []alertmanager.Matcher{
-				{Name: "alertname", Value: "Foo", IsEqual: true},
-				{Name: "namespace", Value: "other", IsRegex: true, IsEqual: true},
+				{Name: testAlertLabel, Value: testAlert, IsEqual: true},
+				{Name: testNamespace, Value: "other", IsRegex: true, IsEqual: true},
 			},
-			enforced: []alertmanager.Matcher{{Name: "namespace", Value: "a", IsEqual: true}},
+			enforced: []alertmanager.Matcher{{Name: testNamespace, Value: "a", IsEqual: true}},
 			wantMatchers: []alertmanager.Matcher{
-				{Name: "alertname", Value: "Foo", IsEqual: true},
-				{Name: "namespace", Value: "a", IsEqual: true},
+				{Name: testAlertLabel, Value: testAlert, IsEqual: true},
+				{Name: testNamespace, Value: "other", IsRegex: true, IsEqual: true},
+				{Name: testNamespace, Value: "a", IsEqual: true},
 			},
-			wantReplaced: []string{"namespace"},
+			wantConflicts: []string{testNamespace},
 		},
 		{
-			name: "overrides custom matcher too",
+			name: "keeps user matcher conflicting with a custom matcher",
 			existing: []alertmanager.Matcher{
-				{Name: "cluster_id", Value: "staging", IsEqual: true},
+				{Name: testClusterID, Value: "staging", IsEqual: true},
 			},
 			enforced: []alertmanager.Matcher{
-				{Name: "namespace", Value: "a", IsEqual: true},
-				{Name: "cluster_id", Value: "prod", IsEqual: true},
+				{Name: testNamespace, Value: "a", IsEqual: true},
+				{Name: testClusterID, Value: testCluster, IsEqual: true},
 			},
 			wantMatchers: []alertmanager.Matcher{
-				{Name: "namespace", Value: "a", IsEqual: true},
-				{Name: "cluster_id", Value: "prod", IsEqual: true},
+				{Name: testClusterID, Value: "staging", IsEqual: true},
+				{Name: testNamespace, Value: "a", IsEqual: true},
+				{Name: testClusterID, Value: testCluster, IsEqual: true},
 			},
-			wantReplaced: []string{"cluster_id"},
+			wantConflicts: []string{testClusterID},
+		},
+		{
+			name: "does not widen a silence when a negative matcher is enforced",
+			existing: []alertmanager.Matcher{
+				{Name: testSeverity, Value: "warning", IsEqual: true},
+			},
+			enforced: []alertmanager.Matcher{
+				{Name: testSeverity, Value: "critical", IsRegex: true, IsEqual: false},
+			},
+			wantMatchers: []alertmanager.Matcher{
+				{Name: testSeverity, Value: "warning", IsEqual: true},
+				{Name: testSeverity, Value: "critical", IsRegex: true, IsEqual: false},
+			},
+			wantConflicts: []string{testSeverity},
+		},
+		{
+			name: "reports each conflicting label once",
+			existing: []alertmanager.Matcher{
+				{Name: testNamespace, Value: "b", IsEqual: true},
+				{Name: testNamespace, Value: "c", IsEqual: true},
+			},
+			enforced: []alertmanager.Matcher{{Name: testNamespace, Value: "a", IsEqual: true}},
+			wantMatchers: []alertmanager.Matcher{
+				{Name: testNamespace, Value: "b", IsEqual: true},
+				{Name: testNamespace, Value: "c", IsEqual: true},
+				{Name: testNamespace, Value: "a", IsEqual: true},
+			},
+			wantConflicts: []string{testNamespace},
+		},
+		{
+			name:          "does not duplicate or report an identical matcher",
+			existing:      []alertmanager.Matcher{{Name: testNamespace, Value: "a", IsEqual: true}},
+			enforced:      []alertmanager.Matcher{{Name: testNamespace, Value: "a", IsEqual: true}},
+			wantMatchers:  []alertmanager.Matcher{{Name: testNamespace, Value: "a", IsEqual: true}},
+			wantConflicts: nil,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := &alertmanager.Silence{Matchers: tt.existing}
-			replaced := ApplyEnforcedMatchers(s, tt.enforced)
+			conflicts := ApplyEnforcedMatchers(s, tt.enforced)
 			if !reflect.DeepEqual(s.Matchers, tt.wantMatchers) {
 				t.Errorf("matchers = %+v, want %+v", s.Matchers, tt.wantMatchers)
 			}
-			if !reflect.DeepEqual(replaced, tt.wantReplaced) {
-				t.Errorf("replaced = %v, want %v", replaced, tt.wantReplaced)
+			if !reflect.DeepEqual(conflicts, tt.wantConflicts) {
+				t.Errorf("conflicts = %v, want %v", conflicts, tt.wantConflicts)
 			}
 		})
 	}

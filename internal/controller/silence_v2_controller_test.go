@@ -342,18 +342,18 @@ rules:
         matchType: "="
 `
 
-		It("injects the namespace matcher and overrides a conflicting user matcher for an enforced namespace", func() {
+		It("appends the enforced matchers and keeps a conflicting user matcher for an enforced namespace", func() {
 			nsName := "enforced-ns"
-			createNamespace(nsName, map[string]string{"tenant-isolation": "enabled"})
+			createNamespace(nsName, map[string]string{testLabelIsolation: "enabled"})
 
 			By("Creating a Silence with a conflicting namespace matcher")
 			resource := &observabilityv1alpha2.Silence{
 				ObjectMeta: metav1.ObjectMeta{Name: "enforced-silence", Namespace: nsName},
 				Spec: observabilityv1alpha2.SilenceSpec{
 					Matchers: []observabilityv1alpha2.SilenceMatcher{
-						{Name: "alertname", Value: "TestAlert"},
+						{Name: testMatcherName, Value: testMatcherValue},
 						// A tenant attempting to widen scope to another namespace.
-						{Name: "namespace", Value: "other-namespace"},
+						{Name: testNamespaceLabel, Value: "other-namespace"},
 					},
 				},
 			}
@@ -384,17 +384,12 @@ rules:
 			Expect(silences).To(HaveLen(1))
 			created := silences[0]
 
-			nsMatcher := findMatcher(created, "namespace")
-			Expect(nsMatcher).NotTo(BeNil())
-			Expect(nsMatcher.Value).To(Equal(nsName), "user-supplied namespace matcher must be overridden")
-			Expect(nsMatcher.IsEqual).To(BeTrue())
-			Expect(nsMatcher.IsRegex).To(BeFalse())
-
-			clusterMatcher := findMatcher(created, "cluster_id")
-			Expect(clusterMatcher).NotTo(BeNil())
-			Expect(clusterMatcher.Value).To(Equal("prod"))
-
-			Expect(findMatcher(created, "alertname")).NotTo(BeNil(), "user matchers on other labels are preserved")
+			Expect(created.Matchers).To(Equal([]alertmanager.Matcher{
+				{Name: testMatcherName, Value: testMatcherValue, IsEqual: true},
+				{Name: testNamespaceLabel, Value: "other-namespace", IsEqual: true},
+				{Name: testNamespaceLabel, Value: nsName, IsEqual: true},
+				{Name: "cluster_id", Value: "prod", IsEqual: true},
+			}), "user matchers must be kept and enforced matchers appended")
 
 			By("Verifying a MatcherOverridden event was emitted")
 			Eventually(recorder.Events).Should(Receive(ContainSubstring("MatcherOverridden")))
@@ -404,13 +399,13 @@ rules:
 
 		It("does not enforce on namespaces that do not match any rule", func() {
 			nsName := "unenforced-ns"
-			createNamespace(nsName, map[string]string{"tenant-isolation": "disabled"})
+			createNamespace(nsName, map[string]string{testLabelIsolation: "disabled"})
 
 			resource := &observabilityv1alpha2.Silence{
 				ObjectMeta: metav1.ObjectMeta{Name: "unenforced-silence", Namespace: nsName},
 				Spec: observabilityv1alpha2.SilenceSpec{
 					Matchers: []observabilityv1alpha2.SilenceMatcher{
-						{Name: "alertname", Value: "TestAlert"},
+						{Name: testMatcherName, Value: testMatcherValue},
 					},
 				},
 			}
@@ -439,16 +434,16 @@ rules:
 			silences := mockServer.GetSilences()
 			Expect(silences).To(HaveLen(1))
 			created := silences[0]
-			Expect(findMatcher(created, "namespace")).To(BeNil())
+			Expect(findMatcher(created, testNamespaceLabel)).To(BeNil())
 			Expect(findMatcher(created, "cluster_id")).To(BeNil())
-			Expect(findMatcher(created, "alertname")).NotTo(BeNil())
+			Expect(findMatcher(created, testMatcherName)).NotTo(BeNil())
 
 			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
 		})
 
 		It("injects only the rule's matchers (no namespace matcher) when namespaceMatcherLabel is empty", func() {
 			nsName := "no-nslabel-ns"
-			createNamespace(nsName, map[string]string{"tenant-isolation": "enabled"})
+			createNamespace(nsName, map[string]string{testLabelIsolation: "enabled"})
 
 			resource := &observabilityv1alpha2.Silence{
 				ObjectMeta: metav1.ObjectMeta{Name: "no-nslabel-silence", Namespace: nsName},
@@ -482,7 +477,7 @@ rules:
 			silences := mockServer.GetSilences()
 			Expect(silences).To(HaveLen(1))
 			created := silences[0]
-			Expect(findMatcher(created, "namespace")).To(BeNil(), "no namespace matcher when label is empty")
+			Expect(findMatcher(created, testNamespaceLabel)).To(BeNil(), "no namespace matcher when label is empty")
 			Expect(findMatcher(created, "cluster_id")).NotTo(BeNil())
 			Expect(findMatcher(created, "foo")).NotTo(BeNil())
 
@@ -778,7 +773,7 @@ var _ = Describe("SilenceV2 CRD Integration Tests", func() {
 				Spec: observabilityv1alpha2.SilenceSpec{
 					Duration: &duration,
 					Matchers: []observabilityv1alpha2.SilenceMatcher{
-						{Name: "alertname", Value: "FinalizerTest", MatchType: observabilityv1alpha2.MatchEqual},
+						{Name: testMatcherName, Value: "FinalizerTest", MatchType: observabilityv1alpha2.MatchEqual},
 					},
 				},
 			}
