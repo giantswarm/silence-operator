@@ -19,11 +19,10 @@ spec:
     metadata:
       labels:
         {{- include "labels.common" . | nindent 8 }}
+      {{- if .Values.enforcementRules.rules }}
       annotations:
-        releaseRevision: {{ .Release.Revision | quote }}
-        {{- if .Values.enforcementRules.rules }}
         checksum/enforcement: {{ include (print $.Template.BasePath "/enforcement-configmap.yaml") . | sha256sum }}
-        {{- end }}
+      {{- end }}
     spec:
       {{- if or .Values.affinity .Values.nodeAffinity }}
       affinity:
@@ -78,6 +77,9 @@ spec:
         {{- end }}
         {{- if .Values.enforcementRules.rules }}
         - --enforcement-config=/etc/silence-operator/enforcement.yaml
+        {{- end }}
+        {{- with .Values.extraArgs }}
+        {{- toYaml . | nindent 8 }}
         {{- end }}
         livenessProbe:
           {{- with .Values.livenessProbe }}

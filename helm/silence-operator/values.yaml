@@ -80,6 +80,10 @@ enforcementRules:
   #         value: prod
   #         matchType: "="
 
+# -- Extra arguments passed to the operator container.
+# Example: ["--zap-encoder=json", "--zap-log-level=debug"]
+extraArgs: []
+
 # -- Configures the pod security context
 podSecurityContext:
   runAsNonRoot: true

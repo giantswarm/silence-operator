@@ -8,18 +8,34 @@ on:
   push:
     branches: [main]
 
+permissions: {}
+
 jobs:
   pre-commit:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
     - name: Check out code
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
     - name: Set up Python environment
       uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
     - name: Set up Go environment
+      id: setup-go
       uses: actions/setup-go@f111f3307d8850f501ac008e886eec1fd1932a34 # v5.3.0
       with:
         go-version: "1.27"
+        cache: false
+    - name: Cache Go modules, Go builds and golangci-lint
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+          ~/.cache/golangci-lint
+        key: pre-commit-go-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          pre-commit-go-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
     - name: Install goimports
       run: |
         go install golang.org/x/tools/cmd/goimports@v0.42.0
@@ -27,7 +43,7 @@ jobs:
       uses: giantswarm/install-binary-action@c37eb401e5092993fc76d545030b1d1769e61237 # v3.0.0
       with:
         binary: golangci-lint
-        version: "2.13.1"
+        version: "2.15.0"
         download_url: "https://github.com/golangci/golangci-lint/releases/download/v${version}/${binary}-${version}-linux-amd64.tar.gz"
     - name: Execute pre-commit hooks
       uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
