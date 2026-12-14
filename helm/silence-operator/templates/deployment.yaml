@@ -19,8 +19,6 @@ spec:
     metadata:
       labels:
         {{- include "labels.common" . | nindent 8 }}
-      annotations:
-        releaseRevision: {{ .Release.Revision | quote }}
     spec:
       {{- if or .Values.affinity .Values.nodeAffinity }}
       affinity:
@@ -72,6 +70,9 @@ spec:
         {{- end }}
         {{- if .Values.namespaceSelector }}
         - --namespace-selector={{ .Values.namespaceSelector }}
+        {{- end }}
+        {{- with .Values.extraArgs }}
+        {{- toYaml . | nindent 8 }}
         {{- end }}
         livenessProbe:
           {{- with .Values.livenessProbe }}
