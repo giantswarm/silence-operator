@@ -110,6 +110,10 @@ func main() {
 	opts.BindFlags(flag.CommandLine)
 	flag.Parse()
 
+	// Set the logger before anything that can fail, otherwise setupLog drops
+	// the error and the operator exits without output.
+	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
+
 	var err error
 	cfg.SilenceSelector, err = config.ParseSilenceSelector(silenceSelector)
 	if err != nil {
@@ -134,10 +138,7 @@ func main() {
 		}
 	}
 
-	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
-
-	// Emit enforcement warnings (e.g. match-all rules) after the logger is set
-	// up so they are not dropped by the delegating logger.
+	// Emit enforcement warnings (e.g. match-all rules).
 	if enforcer != nil {
 		for _, w := range enforcer.Warnings() {
 			setupLog.Info("WARNING: " + w)
