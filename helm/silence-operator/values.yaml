@@ -84,6 +84,12 @@ enforcementRules:
 # Example: ["--zap-encoder=json", "--zap-log-level=debug"]
 extraArgs: []
 
+# -- Extra labels added to the operator pod.
+podLabels: {}
+
+# -- Extra annotations added to the operator pod.
+podAnnotations: {}
+
 # -- Configures the pod security context
 podSecurityContext:
   runAsNonRoot: true

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- [Helm] Add `podLabels` and `podAnnotations` to set extra labels and annotations on the operator pod.
 - Add silence enforcement rules for the v1alpha2 API (`--enforcement-config` flag, `enforcementRules` Helm values) to inject additional matchers into silences based on the labels of their namespace. Optionally, `namespaceMatcherLabel` restricts silences to alerts from their own namespace. Disabled by default.
 
 ## [0.22.0] - 2026-11-05

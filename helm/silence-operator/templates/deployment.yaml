@@ -19,9 +19,17 @@ spec:
     metadata:
       labels:
         {{- include "labels.common" . | nindent 8 }}
-      {{- if .Values.enforcementRules.rules }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- if or .Values.podAnnotations .Values.enforcementRules.rules }}
       annotations:
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.enforcementRules.rules }}
         checksum/enforcement: {{ include (print $.Template.BasePath "/enforcement-configmap.yaml") . | sha256sum }}
+        {{- end }}
       {{- end }}
     spec:
       {{- if or .Values.affinity .Values.nodeAffinity }}
