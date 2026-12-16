@@ -46,9 +46,9 @@ helm install [RELEASE_NAME] giantswarm/silence-operator
 You can customize the installation by providing your own values file or by overriding values on the command line. For example, to set the Alertmanager address and a silence selector:
 
 ```console
-helm install [RELEASE_NAME] giantswarm/silence-operator \\
-  --set alertmanagerAddress="http://my-alertmanager:9093" \\
-  --set silenceSelector="environment=production" \\
+helm install [RELEASE_NAME] giantswarm/silence-operator \
+  --set alertmanagerAddress="http://my-alertmanager:9093" \
+  --set silenceSelector="environment=production" \
   --set namespaceSelector="team=platform"
 ```
 
@@ -56,7 +56,7 @@ _See [helm install](https://helm.sh/docs/helm/helm_install/) for command documen
 
 ## CRDs
 
-CRDs are automatically created by this chart unless you set `install.crds: false` in its values.
+CRDs are automatically created by this chart unless you set `crds.install: false` in its values.
 If you need to manually deploy or update the CRDs, use the following commands:
 
 ```console
@@ -103,14 +103,15 @@ helm upgrade [RELEASE_NAME] oci://gsoci.azurecr.io/charts/giantswarm/silence-ope
 helm upgrade [RELEASE_NAME] giantswarm/silence-operator
 ```
 
-CRDs should be manually updated after upgrading:
+The chart updates both CRDs on upgrade.
+Update the CRDs manually only when `crds.install` is `false`:
 
 ```console
 # Update legacy cluster-scoped CRD (if using v1alpha1)
-kubectl apply --server-side -f https://raw.githubusercontent.com/giantswarm/silence-operator/main/config/crd/monitoring.giantswarm.io_silences.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/giantswarm/silence-operator/refs/heads/main/config/crd/bases/monitoring.giantswarm.io_silences.yaml
 
 # Update namespace-scoped CRD (if using v1alpha2)
-kubectl apply --server-side -f https://raw.githubusercontent.com/giantswarm/silence-operator/main/config/crd/observability.giantswarm.io_silences.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/giantswarm/silence-operator/refs/heads/main/config/crd/bases/observability.giantswarm.io_silences.yaml
 ```
 
 _See [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/) for command documentation._
@@ -254,10 +255,9 @@ supports two API versions:
 - **v1alpha1** (legacy): [monitoring.giantswarm.io_silences.yaml](config/crd/bases/monitoring.giantswarm.io_silences.yaml)
 - **v1alpha2** (recommended): [observability.giantswarm.io_silences.yaml](config/crd/bases/observability.giantswarm.io_silences.yaml)
 
-The v1alpha1 CRD is deployed via [management-cluster-bases](https://github.com/giantswarm/management-cluster-bases/blob/9e17d416dd324e07d7784054237302707ba42dc3/bases/crds/giantswarm/kustomization.yaml#L6C1-L7C1) repository.
+Giant Swarm management clusters get both the v1alpha1 and the v1alpha2 CRD from the [management-cluster-bases](https://github.com/giantswarm/management-cluster-bases/blob/main/bases/crds/giantswarm/stages/testing/silence-operator/kustomization.yaml) repository.
 
-[crd]: https://kubernetes.io/docs/tasks/access-kubernetes-api/extend-api-custom-resource-definitions/
-[silence-crd]: api/v1alpha1/silence_types.go
+[crd]: https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/
 
 ### How does it work
 
@@ -526,15 +526,14 @@ https://github.com/giantswarm/silence-operator/releases/latest
 
 Clone the git repository: https://github.com/giantswarm/silence-operator.git
 
-Download the latest docker image from here:
-https://quay.io/repository/giantswarm/silence-operator
+The container image is published to `gsoci.azurecr.io/giantswarm/silence-operator`.
 
 ### How to build
 
 Build the standard way.
 
 ```
-go build github.com/giantswarm/silence-operator
+go build ./cmd
 ```
 
 ## Contributing & Reporting Bugs
