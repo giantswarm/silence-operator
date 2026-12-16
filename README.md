@@ -362,7 +362,7 @@ v1alpha2 silences support three ways to control when a silence is active:
 
 When neither `endsAt` nor `duration` is set, the operator falls back to the `valid-until` annotation (migration path from v1alpha1), then to a 100-year default.
 
-When the end time of a silence is in the past, the operator deletes the matching Alertmanager silence and keeps the `Silence` CR. The operator creates no Alertmanager silence for a `Silence` CR whose end time has already passed.
+When the end time of a `Silence` CR moves into the past while its Alertmanager silence is still active, the operator deletes the Alertmanager silence and keeps the `Silence` CR. The operator ignores Alertmanager silences that have already expired, and it creates no Alertmanager silence for a `Silence` CR whose end time has passed.
 
 **Examples:**
 
