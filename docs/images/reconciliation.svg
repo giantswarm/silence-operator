@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="1215" viewBox="0 0 1160 1215" role="img">
+<title>silence-operator: v1alpha2 reconcile flow</title>
+<desc>A v1alpha2 Silence event passes the event filters. A Silence that is being deleted has its Alertmanager silence deleted and its finalizer removed. Otherwise the operator adds the finalizer, builds the Alertmanager silence, resolves the end time, applies the enforcement rules, resolves the tenant and calls SyncSilence, which creates, updates or deletes the Alertmanager silence.</desc>
+<defs><marker id="m2563eb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:#2563eb"/></marker></defs>
+<rect x="0" y="0" width="1160" height="1215" style="fill:#ffffff"/>
+<text x="30" y="48" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:30px;font-weight:bold;fill:#002645;text-anchor:start">silence-operator: v1alpha2 reconcile flow</text>
+<text x="30" y="76" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:15px;font-weight:normal;fill:#5b6c79;text-anchor:start">What the operator does with one v1alpha2 Silence, from the event to the Alertmanager call.</text>
+<path d="M905,24 L939,24" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="949" y="28" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:12px;font-weight:normal;fill:#5b6c79;text-anchor:start">next step</text>
+<rect x="911" y="38" width="22" height="13" rx="3" style="fill:#002645"/>
+<text x="949" y="49" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:12px;font-weight:normal;fill:#5b6c79;text-anchor:start">operator step</text>
+<polygon points="922,57 935,65 922,73 909,65" style="fill:#fffbeb;stroke:#d97706;stroke-width:1.5"/>
+<text x="949" y="69" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:12px;font-weight:normal;fill:#5b6c79;text-anchor:start">decision</text>
+<rect x="911" y="80" width="22" height="13" rx="3" style="fill:#ffffff;stroke:#2563eb;stroke-width:1.5"/>
+<text x="949" y="91" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:12px;font-weight:normal;fill:#5b6c79;text-anchor:start">Alertmanager API call</text>
+<rect x="20" y="110" width="1120" height="225" rx="10" style="fill:#f0f7f9;stroke:#6f8a9f;stroke-width:1.5"/>
+<text x="580.0" y="136" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:17px;font-weight:bold;fill:#002645;text-anchor:middle">Event filters and finalizer</text>
+<rect x="60" y="175" width="170" height="44" rx="22.0" style="fill:#ffffff;stroke:#5b6c79;stroke-width:1.5"/>
+<text x="145.0" y="202.25" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:15px;font-weight:bold;fill:#002645;text-anchor:middle">Silence event</text>
+<text x="145" y="237" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:middle;font-style:italic">create, update or delete</text>
+<polygon points="365,147.0 455.0,197 365,247.0 275.0,197" style="fill:#fffbeb;stroke:#d97706;stroke-width:1.5"/>
+<text x="365" y="193.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">passes the</text>
+<text x="365" y="209.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">event filters?</text>
+<text x="290" y="293" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:end;font-style:italic">silenceSelector,</text>
+<text x="290" y="307" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:end;font-style:italic">namespaceSelector</text>
+<rect x="300.0" y="281" width="130" height="34" rx="17.0" style="fill:#ffffff;stroke:#5b6c79;stroke-width:1.5" stroke-dasharray="5 4"/>
+<text x="365.0" y="302.55" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#5b6c79;text-anchor:middle">ignored</text>
+<polygon points="585,147.0 675.0,197 585,247.0 495.0,197" style="fill:#fffbeb;stroke:#d97706;stroke-width:1.5"/>
+<text x="585" y="193.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">being</text>
+<text x="585" y="209.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">deleted?</text>
+<rect x="710.0" y="152.0" width="190" height="90" rx="8" style="fill:#002645;stroke:#002645;stroke-width:1.5"/>
+<text x="805.0" y="193.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:18px;font-weight:bold;fill:#ffffff;text-anchor:middle">add finalizer</text>
+<text x="805.0" y="215.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">when it is missing</text>
+<path d="M230,197 L273.0,197" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<path d="M455.0,197 L493.0,197" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="461.0" y="190" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">yes</text>
+<path d="M365,247.0 L365,279" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="372" y="263.0" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">no</text>
+<path d="M675.0,197 L708.0,197" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="681.0" y="190" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">no</text>
+<rect x="255" y="355" width="885" height="150" rx="10" style="fill:#f0f7f9;stroke:#6f8a9f;stroke-width:1.5"/>
+<text x="697.5" y="381" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:17px;font-weight:bold;fill:#002645;text-anchor:middle">Deletion</text>
+<polygon points="585,400.0 675.0,445 585,490.0 495.0,445" style="fill:#fffbeb;stroke:#d97706;stroke-width:1.5"/>
+<text x="585" y="441.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">finalizer</text>
+<text x="585" y="457.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">set?</text>
+<rect x="300.0" y="428" width="130" height="34" rx="17.0" style="fill:#ffffff;stroke:#5b6c79;stroke-width:1.5" stroke-dasharray="5 4"/>
+<text x="365.0" y="449.55" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#5b6c79;text-anchor:middle">stop</text>
+<rect x="710.0" y="400.0" width="190" height="90" rx="8" style="fill:#002645;stroke:#002645;stroke-width:1.5"/>
+<text x="805.0" y="432.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:18px;font-weight:bold;fill:#ffffff;text-anchor:middle">DeleteSilence</text>
+<text x="805.0" y="454.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">resolve tenant,</text>
+<text x="805.0" y="472.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">delete by comment</text>
+<rect x="930.0" y="400.0" width="190" height="90" rx="8" style="fill:#002645;stroke:#002645;stroke-width:1.5"/>
+<text x="1025.0" y="441.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:18px;font-weight:bold;fill:#ffffff;text-anchor:middle">remove finalizer</text>
+<text x="1025.0" y="463.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">Silence is deleted</text>
+<path d="M585,247.0 L585,398" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="592" y="263.0" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">yes</text>
+<path d="M495.0,445 L432,445" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="489.0" y="438" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:end;font-style:italic">no</text>
+<path d="M675.0,445 L708.0,445" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="681.0" y="438" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">yes</text>
+<path d="M900.0,445 L928.0,445" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<rect x="20" y="540" width="1120" height="190" rx="10" style="fill:#f0f7f9;stroke:#6f8a9f;stroke-width:1.5"/>
+<text x="580.0" y="566" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:17px;font-weight:bold;fill:#002645;text-anchor:middle">Build the Alertmanager silence</text>
+<rect x="50.0" y="590.0" width="190" height="110" rx="8" style="fill:#002645;stroke:#002645;stroke-width:1.5"/>
+<text x="145.0" y="632.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:18px;font-weight:bold;fill:#ffffff;text-anchor:middle">build silence</text>
+<text x="145.0" y="654.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">matchers, comment,</text>
+<text x="145.0" y="672.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">start time</text>
+<rect x="270.0" y="590.0" width="190" height="110" rx="8" style="fill:#002645;stroke:#002645;stroke-width:1.5"/>
+<text x="365.0" y="623.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:18px;font-weight:bold;fill:#ffffff;text-anchor:middle">resolve end time</text>
+<text x="365.0" y="645.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">1. endsAt</text>
+<text x="365.0" y="663.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">2. startsAt + duration</text>
+<text x="365.0" y="681.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">3. valid-until annotation</text>
+<rect x="490.0" y="590.0" width="190" height="110" rx="8" style="fill:#002645;stroke:#002645;stroke-width:1.5"/>
+<text x="585.0" y="632.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:18px;font-weight:bold;fill:#ffffff;text-anchor:middle">apply enforcement</text>
+<text x="585.0" y="654.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">first matching rule</text>
+<text x="585.0" y="672.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">appends its matchers</text>
+<rect x="710.0" y="590.0" width="190" height="110" rx="8" style="fill:#002645;stroke:#002645;stroke-width:1.5"/>
+<text x="805.0" y="632.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:18px;font-weight:bold;fill:#ffffff;text-anchor:middle">resolve tenant</text>
+<text x="805.0" y="654.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">tenancy label</text>
+<text x="805.0" y="672.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#cfe3f0;text-anchor:middle">or default tenant</text>
+<path d="M240.0,645 L268.0,645" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<path d="M460.0,645 L488.0,645" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<path d="M680.0,645 L708.0,645" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<path d="M900.0,197 L1150,197 L1150,522 L145,522 L145,588" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<rect x="20" y="765" width="1120" height="430" rx="10" style="fill:#f0f7f9;stroke:#6f8a9f;stroke-width:1.5"/>
+<text x="580.0" y="791" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:17px;font-weight:bold;fill:#002645;text-anchor:middle">SyncSilence (SilenceService)</text>
+<path d="M900.0,645 L1150,645 L1150,748 L145,748 L145,803.0" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<polygon points="145,805.0 235.0,855 145,905.0 55.0,855" style="fill:#fffbeb;stroke:#d97706;stroke-width:1.5"/>
+<text x="145" y="851.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">silence exists in</text>
+<text x="145" y="867.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">Alertmanager?</text>
+<polygon points="365,805.0 455.0,855 365,905.0 275.0,855" style="fill:#fffbeb;stroke:#d97706;stroke-width:1.5"/>
+<text x="365" y="851.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">end time</text>
+<text x="365" y="867.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">in the future?</text>
+<rect x="490.0" y="817.0" width="190" height="76" rx="8" style="fill:#ffffff;stroke:#2563eb;stroke-width:1.5"/>
+<text x="585.0" y="851.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:18px;font-weight:bold;fill:#002645;text-anchor:middle">CreateSilence</text>
+<text x="585.0" y="873.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#5b6c79;text-anchor:middle">POST /api/v2/silences</text>
+<rect x="300.0" y="928" width="130" height="34" rx="17.0" style="fill:#ffffff;stroke:#5b6c79;stroke-width:1.5" stroke-dasharray="5 4"/>
+<text x="365.0" y="949.55" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#5b6c79;text-anchor:middle">no call</text>
+<polygon points="145,980.0 235.0,1030 145,1080.0 55.0,1030" style="fill:#fffbeb;stroke:#d97706;stroke-width:1.5"/>
+<text x="145" y="1026.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">end time</text>
+<text x="145" y="1042.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">in the past?</text>
+<polygon points="365,980.0 455.0,1030 365,1080.0 275.0,1030" style="fill:#fffbeb;stroke:#d97706;stroke-width:1.5"/>
+<text x="365" y="1026.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">matchers or end</text>
+<text x="365" y="1042.5" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:bold;fill:#002645;text-anchor:middle">time changed?</text>
+<rect x="490.0" y="992.0" width="190" height="76" rx="8" style="fill:#ffffff;stroke:#2563eb;stroke-width:1.5"/>
+<text x="585.0" y="1026.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:18px;font-weight:bold;fill:#002645;text-anchor:middle">UpdateSilence</text>
+<text x="585.0" y="1048.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#5b6c79;text-anchor:middle">POST with the silence ID</text>
+<rect x="50.0" y="1107.0" width="190" height="70" rx="8" style="fill:#ffffff;stroke:#2563eb;stroke-width:1.5"/>
+<text x="145.0" y="1138.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:18px;font-weight:bold;fill:#002645;text-anchor:middle">DeleteSilenceByID</text>
+<text x="145.0" y="1160.4" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#5b6c79;text-anchor:middle">DELETE /api/v2/silence/{id}</text>
+<rect x="300.0" y="1125" width="130" height="34" rx="17.0" style="fill:#ffffff;stroke:#5b6c79;stroke-width:1.5" stroke-dasharray="5 4"/>
+<text x="365.0" y="1146.55" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:13px;font-weight:normal;fill:#5b6c79;text-anchor:middle">no call</text>
+<path d="M235.0,855 L273.0,855" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="241.0" y="848" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">no</text>
+<path d="M455.0,855 L488.0,855" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="461.0" y="848" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">yes</text>
+<path d="M365,905.0 L365,926" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="372" y="921.0" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">no</text>
+<path d="M145,905.0 L145,978.0" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="152" y="921.0" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">yes</text>
+<path d="M235.0,1030 L273.0,1030" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="241.0" y="1023" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">no</text>
+<path d="M455.0,1030 L488.0,1030" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="461.0" y="1023" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">yes</text>
+<path d="M145,1080.0 L145,1105" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="152" y="1096.0" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">yes</text>
+<path d="M365,1080.0 L365,1123" style="fill:none;stroke:#2563eb;stroke-width:2" marker-end="url(#m2563eb)"/>
+<text x="372" y="1096.0" style="font-family:Roboto, Helvetica Neue, Arial, sans-serif;font-size:11px;font-weight:normal;fill:#5b6c79;text-anchor:start;font-style:italic">no</text>
+</svg>

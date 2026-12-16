@@ -498,6 +498,8 @@ The silence-operator follows a clean architecture pattern with clear separation 
 3. **Alertmanager Operations**: Service layer uses the `alertmanager.Client` interface to interact with Alertmanager
 4. **Error Handling**: Simple error returns propagate back through the layers for Kubernetes to handle retries
 
+The [reconcile flow](docs/reconciliation.md) shows each step for one v1alpha2 `Silence`, from the event to the Alertmanager call.
+
 ### Dependency Injection
 
 The service is instantiated in `cmd/main.go` and injected into controllers via constructor dependency injection, enabling:
