@@ -18,7 +18,7 @@ The Silence Operator automates the management of [Alertmanager](https://github.c
 ## Prerequisites
 
 - Kubernetes 1.25+
-- Helm 3+
+- Helm 3.8+ for the OCI registry install (Helm 3.0+ is enough for the Helm repository install)
 
 ## Install
 
