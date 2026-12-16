@@ -45,6 +45,25 @@
             "default": "",
             "description": "Label selector to restrict which namespaces the v2 controller watches (e.g., 'environment=production,team=platform')."
         },
+        "enforcementRules": {
+            "type": "object",
+            "description": "Silence enforcement rules (v1alpha2 API only).",
+            "properties": {
+                "namespaceMatcherLabel": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Label used for the injected namespace matcher. If empty, no namespace matcher is added."
+                },
+                "rules": {
+                    "type": "array",
+                    "default": [],
+                    "description": "Rules evaluated top-to-bottom, the first rule whose namespaceSelector matches wins.",
+                    "items": {
+                        "type": "object"
+                    }
+                }
+            }
+        },
         "extraArgs": {
             "type": "array",
             "items": {
@@ -52,6 +71,22 @@
             },
             "default": [],
             "description": "Extra arguments passed to the operator container (e.g., '--zap-encoder=json')."
+        },
+        "podLabels": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "string"
+            },
+            "default": {},
+            "description": "Extra labels added to the operator pod."
+        },
+        "podAnnotations": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "string"
+            },
+            "default": {},
+            "description": "Extra annotations added to the operator pod."
         },
         "containerSecurityContext": {
             "type": "object",

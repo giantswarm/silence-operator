@@ -18,13 +18,17 @@ package controller
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -33,6 +37,7 @@ import (
 	"github.com/giantswarm/silence-operator/internal/controller/testutils"
 	"github.com/giantswarm/silence-operator/pkg/alertmanager"
 	"github.com/giantswarm/silence-operator/pkg/config"
+	"github.com/giantswarm/silence-operator/pkg/enforce"
 	"github.com/giantswarm/silence-operator/pkg/service"
 	"github.com/giantswarm/silence-operator/pkg/tenancy"
 )
@@ -104,6 +109,8 @@ var _ = Describe("SilenceV2 Controller", func() {
 				k8sClient,
 				silenceService,
 				tenancyHelper,
+				nil,
+				nil,
 			)
 
 			_, reconcileErr := controllerReconciler.Reconcile(ctx, reconcile.Request{
@@ -151,6 +158,8 @@ var _ = Describe("SilenceV2 Controller", func() {
 				k8sClient,
 				silenceService,
 				tenancyHelper,
+				nil,
+				nil,
 			)
 
 			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{
@@ -277,6 +286,204 @@ var _ = Describe("SilenceV2 Controller", func() {
 			Expect(namespaceSelectorLabels.String()).To(Equal("environment=production"))
 		})
 	})
+
+	Context("Namespace enforcement", func() {
+		ctx := context.Background()
+
+		// newEnforcer writes the given config YAML to a temp file and loads it.
+		newEnforcer := func(configYAML string) *enforce.Enforcer {
+			path := filepath.Join(GinkgoT().TempDir(), "enforcement.yaml")
+			Expect(os.WriteFile(path, []byte(configYAML), 0o600)).To(Succeed())
+			enforcer, err := enforce.LoadFromFile(path)
+			Expect(err).NotTo(HaveOccurred())
+			return enforcer
+		}
+
+		// createNamespace creates a namespace with the given labels.
+		createNamespace := func(name string, lbls map[string]string) {
+			ns := &corev1.Namespace{
+				ObjectMeta: metav1.ObjectMeta{Name: name, Labels: lbls},
+			}
+			Expect(k8sClient.Create(ctx, ns)).To(Succeed())
+		}
+
+		// findMatcher returns the matcher with the given name, or nil.
+		findMatcher := func(sil *alertmanager.Silence, name string) *alertmanager.Matcher {
+			for i := range sil.Matchers {
+				if sil.Matchers[i].Name == name {
+					return &sil.Matchers[i]
+				}
+			}
+			return nil
+		}
+
+		const enforcementConfig = `
+namespaceMatcherLabel: namespace
+rules:
+  - namespaceSelector:
+      matchLabels:
+        tenant-isolation: "enabled"
+    matchers:
+      - name: cluster_id
+        value: prod
+        matchType: "="
+`
+
+		// Same rules but without a namespaceMatcherLabel: only the rule's own
+		// matchers are injected, no namespace scoping.
+		const enforcementConfigNoNamespaceLabel = `
+rules:
+  - namespaceSelector:
+      matchLabels:
+        tenant-isolation: "enabled"
+    matchers:
+      - name: cluster_id
+        value: prod
+        matchType: "="
+`
+
+		It("appends the enforced matchers and keeps a conflicting user matcher for an enforced namespace", func() {
+			nsName := "enforced-ns"
+			createNamespace(nsName, map[string]string{testLabelIsolation: "enabled"})
+
+			By("Creating a Silence with a conflicting namespace matcher")
+			resource := &observabilityv1alpha2.Silence{
+				ObjectMeta: metav1.ObjectMeta{Name: "enforced-silence", Namespace: nsName},
+				Spec: observabilityv1alpha2.SilenceSpec{
+					Matchers: []observabilityv1alpha2.SilenceMatcher{
+						{Name: testMatcherName, Value: testMatcherValue},
+						// A tenant attempting to widen scope to another namespace.
+						{Name: testNamespaceLabel, Value: "other-namespace"},
+					},
+				},
+			}
+			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+
+			mockServer := testutils.NewMockAlertmanagerServer()
+			defer mockServer.Close()
+			alertManager, err := mockServer.GetAlertmanager()
+			Expect(err).NotTo(HaveOccurred())
+
+			recorder := record.NewFakeRecorder(10)
+			reconciler := NewSilenceV2Reconciler(
+				k8sClient,
+				service.NewSilenceService(alertManager),
+				tenancy.NewHelper(config.Config{}),
+				newEnforcer(enforcementConfig),
+				recorder,
+			)
+
+			By("Reconciling the resource")
+			_, err = reconciler.Reconcile(ctx, reconcile.Request{
+				NamespacedName: types.NamespacedName{Name: "enforced-silence", Namespace: nsName},
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			By("Verifying the created Alertmanager silence has the enforced matchers")
+			silences := mockServer.GetSilences()
+			Expect(silences).To(HaveLen(1))
+			created := silences[0]
+
+			Expect(created.Matchers).To(Equal([]alertmanager.Matcher{
+				{Name: testMatcherName, Value: testMatcherValue, IsEqual: true},
+				{Name: testNamespaceLabel, Value: "other-namespace", IsEqual: true},
+				{Name: testNamespaceLabel, Value: nsName, IsEqual: true},
+				{Name: "cluster_id", Value: "prod", IsEqual: true},
+			}), "user matchers must be kept and enforced matchers appended")
+
+			By("Verifying a MatcherOverridden event was emitted")
+			Eventually(recorder.Events).Should(Receive(ContainSubstring("MatcherOverridden")))
+
+			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
+		})
+
+		It("does not enforce on namespaces that do not match any rule", func() {
+			nsName := "unenforced-ns"
+			createNamespace(nsName, map[string]string{testLabelIsolation: "disabled"})
+
+			resource := &observabilityv1alpha2.Silence{
+				ObjectMeta: metav1.ObjectMeta{Name: "unenforced-silence", Namespace: nsName},
+				Spec: observabilityv1alpha2.SilenceSpec{
+					Matchers: []observabilityv1alpha2.SilenceMatcher{
+						{Name: testMatcherName, Value: testMatcherValue},
+					},
+				},
+			}
+			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+
+			mockServer := testutils.NewMockAlertmanagerServer()
+			defer mockServer.Close()
+			alertManager, err := mockServer.GetAlertmanager()
+			Expect(err).NotTo(HaveOccurred())
+
+			recorder := record.NewFakeRecorder(10)
+			reconciler := NewSilenceV2Reconciler(
+				k8sClient,
+				service.NewSilenceService(alertManager),
+				tenancy.NewHelper(config.Config{}),
+				newEnforcer(enforcementConfig),
+				recorder,
+			)
+
+			_, err = reconciler.Reconcile(ctx, reconcile.Request{
+				NamespacedName: types.NamespacedName{Name: "unenforced-silence", Namespace: nsName},
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			By("Verifying no enforcement matchers were injected")
+			silences := mockServer.GetSilences()
+			Expect(silences).To(HaveLen(1))
+			created := silences[0]
+			Expect(findMatcher(created, testNamespaceLabel)).To(BeNil())
+			Expect(findMatcher(created, "cluster_id")).To(BeNil())
+			Expect(findMatcher(created, testMatcherName)).NotTo(BeNil())
+
+			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
+		})
+
+		It("injects only the rule's matchers (no namespace matcher) when namespaceMatcherLabel is empty", func() {
+			nsName := "no-nslabel-ns"
+			createNamespace(nsName, map[string]string{testLabelIsolation: "enabled"})
+
+			resource := &observabilityv1alpha2.Silence{
+				ObjectMeta: metav1.ObjectMeta{Name: "no-nslabel-silence", Namespace: nsName},
+				Spec: observabilityv1alpha2.SilenceSpec{
+					Matchers: []observabilityv1alpha2.SilenceMatcher{
+						{Name: "foo", Value: "bar"},
+					},
+				},
+			}
+			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+
+			mockServer := testutils.NewMockAlertmanagerServer()
+			defer mockServer.Close()
+			alertManager, err := mockServer.GetAlertmanager()
+			Expect(err).NotTo(HaveOccurred())
+
+			reconciler := NewSilenceV2Reconciler(
+				k8sClient,
+				service.NewSilenceService(alertManager),
+				tenancy.NewHelper(config.Config{}),
+				newEnforcer(enforcementConfigNoNamespaceLabel),
+				record.NewFakeRecorder(10),
+			)
+
+			_, err = reconciler.Reconcile(ctx, reconcile.Request{
+				NamespacedName: types.NamespacedName{Name: "no-nslabel-silence", Namespace: nsName},
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			By("Verifying the rule's matcher is injected but no namespace matcher is added")
+			silences := mockServer.GetSilences()
+			Expect(silences).To(HaveLen(1))
+			created := silences[0]
+			Expect(findMatcher(created, testNamespaceLabel)).To(BeNil(), "no namespace matcher when label is empty")
+			Expect(findMatcher(created, "cluster_id")).NotTo(BeNil())
+			Expect(findMatcher(created, "foo")).NotTo(BeNil())
+
+			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
+		})
+	})
 })
 
 // findSilenceByComment returns the first alertmanager silence whose Comment matches, or nil.
@@ -310,6 +517,8 @@ var _ = Describe("SilenceV2 CRD Integration Tests", func() {
 			k8sClient,
 			silenceService,
 			tenancyHelper,
+			nil,
+			nil,
 		)
 	})
 
@@ -564,7 +773,7 @@ var _ = Describe("SilenceV2 CRD Integration Tests", func() {
 				Spec: observabilityv1alpha2.SilenceSpec{
 					Duration: &duration,
 					Matchers: []observabilityv1alpha2.SilenceMatcher{
-						{Name: "alertname", Value: "FinalizerTest", MatchType: observabilityv1alpha2.MatchEqual},
+						{Name: testMatcherName, Value: "FinalizerTest", MatchType: observabilityv1alpha2.MatchEqual},
 					},
 				},
 			}
