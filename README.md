@@ -561,7 +561,7 @@ The container image is published to `gsoci.azurecr.io/giantswarm/silence-operato
 Build the standard way.
 
 ```
-go build ./cmd
+go build -o silence-operator ./cmd
 ```
 
 See [docs/testing.md](docs/testing.md) for how to run and write the tests.
