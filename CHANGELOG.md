@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - [Helm] Add `podLabels` and `podAnnotations` to set extra labels and annotations on the operator pod.
+- Add silence enforcement rules for the v1alpha2 API (`--enforcement-config` flag, `enforcementRules` Helm values) to inject additional matchers into silences based on the labels of their namespace. Optionally, `namespaceMatcherLabel` restricts silences to alerts from their own namespace. Disabled by default.
+
+### Security
+
+- Update `golang.org/x/net` to v0.64.0 and the Kubernetes client libraries to v0.37.4 to fix CVE-2026-97044, CVE-2026-97047, CVE-2026-124275 and CVE-2026-126533.
+- Update the Go toolchain to 1.27.5 to fix CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053.
 
 ## [0.22.0] - 2026-11-05
 
