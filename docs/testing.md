@@ -193,17 +193,25 @@ The refactored architecture enables easier testing of business logic:
 
 ```go
 // Test the service layer directly
-func TestSilenceService_CreateOrUpdateSilence(t *testing.T) {
-    // Setup mock Alertmanager client
-    mockClient := &MockAlertmanagerClient{}
-    service := NewSilenceService(mockClient)
+func TestSilenceService_SyncSilence(t *testing.T) {
+    // Setup mock Alertmanager server and a client that talks to it
+    mockAM := testutils.NewMockAlertmanagerServer()
+    defer mockAM.Close()
+    amClient, err := mockAM.GetAlertmanager()
+    assert.NoError(t, err)
+    service := NewSilenceService(amClient)
 
     // Test business logic without Kubernetes dependencies
-    err := service.CreateOrUpdateSilence(ctx, "test-comment", silence)
+    silence := &alertmanager.Silence{
+        Comment:  "test-comment",
+        StartsAt: time.Now(),
+        EndsAt:   time.Now().Add(time.Hour),
+    }
+    err = service.SyncSilence(context.Background(), silence, "")
     assert.NoError(t, err)
 
     // Verify expected Alertmanager operations
-    mockClient.AssertCreateSilenceCalled(t, silence)
+    assert.Len(t, mockAM.GetSilences(), 1)
 }
 ```
 
