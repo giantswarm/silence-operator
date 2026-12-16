@@ -15,6 +15,8 @@
 
 The Silence Operator automates the management of [Alertmanager](https://github.com/prometheus/alertmanager) [silences](https://prometheus.io/docs/alerting/latest/alertmanager/#silences) using Kubernetes Custom Resources. This allows you to define and manage silences declaratively, just like other Kubernetes objects, integrating them into your GitOps workflows.
 
+![Silences as code, in five steps. 1: write a Silence manifest and commit it to Git. 2: apply it with GitOps or kubectl, and it becomes a Silence CR in a namespace of the Kubernetes cluster. 3: the silence-operator creates the silence in Alertmanager via the HTTP API. 4: Alertmanager holds the silence and mutes the matching alerts. 5: the on-call engineer gets no notification. The silence ends in one of two ways. When the end time passes, Alertmanager expires the silence by itself and the operator has nothing to do. When the manifest is removed, the Silence CR is deleted and the silence-operator deletes the Alertmanager silence. Either way, the alert notifies again.](docs/images/silences-as-code.png)
+
 ## Prerequisites
 
 - Kubernetes 1.25+
@@ -477,8 +479,6 @@ Consult your Mimir Alertmanager documentation for specific multi-tenancy setup i
 ## Architecture
 
 The silence-operator follows a clean architecture pattern with clear separation of concerns:
-
-![Architecture of the silence-operator. The Silence controller watches Silence resources in observability.giantswarm.io. It calls the shared SilenceService, which uses the Alertmanager client to call the Alertmanager HTTP API v2 of Alertmanager or a Mimir Alertmanager, with the tenant in the X-Scope-OrgID header. Helm values set silenceSelector, namespaceSelector, enforcementRules and tenancy.](docs/images/architecture.png)
 
 ### Components
 
