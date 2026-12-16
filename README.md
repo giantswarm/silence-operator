@@ -476,6 +476,8 @@ Consult your Mimir Alertmanager documentation for specific multi-tenancy setup i
 
 The silence-operator follows a clean architecture pattern with clear separation of concerns:
 
+![Architecture of the silence-operator. The SilenceReconciler watches Silence resources in monitoring.giantswarm.io/v1alpha1 and the SilenceV2Reconciler watches Silence resources in observability.giantswarm.io/v1alpha2. Both call the shared SilenceService, which uses the Alertmanager client to call the Alertmanager HTTP API v2 of Alertmanager or a Mimir Alertmanager, with the tenant in the X-Scope-OrgID header. Helm values set silenceSelector, namespaceSelector, enforcementRules and tenancy.](docs/images/architecture.png)
+
 ### Components
 
 - **Controllers**: Handle Kubernetes-specific reconciliation logic and lifecycle management
