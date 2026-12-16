@@ -62,6 +62,8 @@ const (
 	testLabelTeam        = "team"
 	testEnvProduction    = "production"
 	testTeamPlatform     = "platform"
+	testLabelIsolation   = "tenant-isolation"
+	testNamespaceLabel   = "namespace"
 )
 
 // getKubeBuilderAssets attempts to get KUBEBUILDER_ASSETS from environment
