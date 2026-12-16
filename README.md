@@ -137,7 +137,7 @@ silenceSelector: "environment=production,tier=frontend"
 
 ### Namespace Selector
 
-Restrict which namespaces the v2 controller watches for `Silence` CRs. This only applies to the namespace-scoped `observability.giantswarm.io/v1alpha2` API.
+The v2 controller reconciles only `Silence` CRs in namespaces that match this selector. This only applies to the namespace-scoped `observability.giantswarm.io/v1alpha2` API.
 
 ```yaml
 # values.yaml
@@ -187,11 +187,11 @@ enforcementRules:
 
 **How it works:**
 
-- A rule applies if a namespace's labels match its `namespaceSelector` (OR across rules). If `rules` is empty, no enforcement is applied — this is the default.
+- A rule applies if a namespace's labels match its `namespaceSelector`. If `rules` is empty, no enforcement is applied — this is the default.
 - For a matching namespace, the rule's `matchers` are injected. Additionally, **if `namespaceMatcherLabel` is set**, an authoritative `<namespaceMatcherLabel>="<namespace>"` matcher is injected too. If it is empty (the default), no namespace matcher is added — Alertmanager has no notion of "namespace", so namespace scoping is strictly opt-in.
 - Rules are evaluated **top-to-bottom, first-match-wins**: a namespace matching multiple rules gets only the first matching rule's matchers. Order your rules accordingly.
 - Enforcement **only ever narrows a silence**: all user-supplied matchers are kept and the enforced matchers are appended. Alertmanager combines matchers with AND, so a user matcher that contradicts an enforced one on the same label (e.g. `cluster_id="staging"` with an enforced `cluster_id="prod"`) results in a silence that mutes nothing. When a user matcher uses the same label as an enforced matcher but differs from it, this is logged and a `MatcherOverridden` Kubernetes Event is emitted on the `Silence` resource.
-- An **empty** `namespaceSelector` (`{}`) matches **all** namespaces (standard Kubernetes semantics). This is the way to apply a rule everywhere, but beware of accidentally leaving a selector empty — the operator logs a startup warning for any match-all rule.
+- An **empty** `namespaceSelector` (`{}`) matches **all** namespaces (standard Kubernetes semantics). This is the way to apply a rule everywhere, but beware of accidentally leaving a selector empty — the operator logs a startup warning for any match-all rule. It also logs a startup warning for any rule that injects no matcher: a rule with no `matchers` while `namespaceMatcherLabel` is empty.
 
 **Caveats:**
 
@@ -205,7 +205,9 @@ enforcementRules:
 # values.yaml
 alertmanagerAddress: "http://alertmanager.monitoring.svc.cluster.local:9093"
 alertmanagerAuthentication: true
-alertmanagerDefaultTenant: "my-tenant"
+tenancy:
+  enabled: true
+  defaultTenant: "my-tenant"
 
 # Only process silences for production workloads
 silenceSelector: "environment=production"
@@ -270,13 +272,17 @@ The operator provides two filtering mechanisms:
 
 1. **Silence Filtering (`silenceSelector`):** Filters which `Silence` CRs the operator processes based on their labels. This applies to both v1alpha1 and v1alpha2 APIs. Set via `silenceSelector` in the Helm chart (e.g., `silenceSelector: "team=alpha"`). If empty, all `Silence` CRs are processed.
 
-2. **Namespace Filtering (`namespaceSelector`):** Restricts which namespaces the v2 controller watches for `Silence` CRs. Only applies to the namespace-scoped v1alpha2 API. Set via `namespaceSelector` in the Helm chart (e.g., `namespaceSelector: "environment=production"`). If empty, the v2 controller watches all namespaces.
+2. **Namespace Filtering (`namespaceSelector`):** The v2 controller reconciles only `Silence` CRs in namespaces that match the selector. Only applies to the namespace-scoped v1alpha2 API. Set via `namespaceSelector` in the Helm chart (e.g., `namespaceSelector: "environment=production"`). If empty, the v2 controller reconciles `Silence` CRs in all namespaces.
 
 The operator follows a layered architecture:
 
-- **Controller Layer** (`internal/controller/`): Handles Kubernetes-specific concerns such as CR reconciliation, finalizers, and status updates
+- **Entry Point** (`cmd/`): Holds `main.go`, which parses the flags and wires the controllers, the service and the Alertmanager client together
+- **Controller Layer** (`internal/controller/`): Handles Kubernetes-specific concerns such as CR reconciliation and finalizers
 - **Service Layer** (`pkg/service/`): Contains business logic for silence synchronization, including creation, updates, and deletion
 - **Alertmanager Client** (`pkg/alertmanager/`): Provides interface and implementation for Alertmanager API interactions
+- **Configuration** (`pkg/config/`): Holds the operator configuration and parses the silence and namespace selectors
+- **Enforcement** (`pkg/enforce/`): Loads the enforcement rules and injects the enforced matchers into v1alpha2 silences
+- **Tenancy** (`pkg/tenancy/`): Extracts the tenant of a `Silence` CR from its labels
 
 This separation ensures clean code organization, improved testability, and easier maintenance.
 
@@ -335,7 +341,7 @@ v1alpha2 silences support three ways to control when a silence is active:
 | Field | Type | Description |
 |-------|------|-------------|
 | `startsAt` | RFC 3339 timestamp | When the silence becomes active. Defaults to the object's creation time. |
-| `endsAt` | RFC 3339 timestamp | When the silence expires. Takes precedence over `duration`. |
+| `endsAt` | RFC 3339 timestamp | When the silence expires. |
 | `duration` | duration string | How long the silence is active from `startsAt`. Mutually exclusive with `endsAt`. |
 
 `duration` accepts weeks (`w`), days (`d`), hours (`h`), minutes (`m`), and seconds (`s`), and units can be combined: `"7d"`, `"2w"`, `"1d12h"`, `"30m"`. Each unit may appear at most once, ordered from largest to smallest.
@@ -365,7 +371,7 @@ spec:
 
 ## Mimir Multi-Tenancy Configuration
 
-The silence-operator supports multi-tenant configurations for Mimir Alermanager, allowing different teams or environments to manage their own silences independently.
+The silence-operator supports multi-tenant configurations for Mimir Alertmanager, allowing different teams or environments to manage their own silences independently.
 
 ### Tenancy Configuration
 
@@ -389,7 +395,8 @@ alertmanagerDefaultTenant: "legacy-tenant"
 --tenancy-label-key="observability.giantswarm.io/tenant"
 --tenancy-default-tenant="default"
 
-# Legacy flag (deprecated but supported)
+# Legacy flag: sets a fixed X-Scope-OrgID header on requests that have no tenant.
+# It does not enable tenancy. The Helm chart does not set it.
 --alertmanager-default-tenant-id="legacy-tenant"
 ```
 
@@ -398,7 +405,7 @@ alertmanagerDefaultTenant: "legacy-tenant"
 When tenancy is enabled, the operator:
 
 1. **Extracts tenant information** from the Silence resource using the configured label key
-2. **Uses tenant-specific Alertmanager clients** that include the `X-Scope-OrgID` header
+2. **Sets the tenant as the `X-Scope-OrgID` header** on each request of its single Alertmanager client
 3. **Falls back to the default tenant** when no tenant label is found on the resource
 
 **Example with tenant label:**
@@ -466,14 +473,14 @@ The silence-operator follows a clean architecture pattern with clear separation 
 
 ### Data Flow
 
-1. **Conversion**: Controllers convert Kubernetes CRs to `alertmanager.Silence` objects using `getSilenceFromCR()` methods
-2. **Business Logic**: Controllers call `SilenceService` methods (`CreateOrUpdateSilence`, `DeleteSilence`)
+1. **Conversion**: Controllers convert Kubernetes CRs to `alertmanager.Silence` objects using `getSilenceFromCR()`
+2. **Business Logic**: Controllers call `SilenceService` methods (`SyncSilence`, `DeleteSilence`)
 3. **Alertmanager Operations**: Service layer uses the `alertmanager.Client` interface to interact with Alertmanager
 4. **Error Handling**: Simple error returns propagate back through the layers for Kubernetes to handle retries
 
 ### Dependency Injection
 
-The service is instantiated in `main.go` and injected into controllers via constructor dependency injection, enabling:
+The service is instantiated in `cmd/main.go` and injected into controllers via constructor dependency injection, enabling:
 - Shared business logic between v1alpha1 and v1alpha2 controllers
 - Easier testing through interface mocking
 - Clear separation between Kubernetes concerns and business logic
@@ -487,14 +494,19 @@ silence-operator/
 ├── api/                             # API definitions and schemas
 │   ├── v1alpha1/                   # Legacy cluster-scoped API
 │   └── v1alpha2/                   # New namespace-scoped API
+├── cmd/                             # Operator entry point (main.go)
 ├── internal/controller/            # Kubernetes controllers
 │   ├── silence_controller.go       # v1alpha1 controller (legacy)
 │   ├── silence_v2_controller.go    # v1alpha2 controller (recommended)
 │   └── testutils/                  # Test utilities and mocks
 ├── pkg/                            # Reusable packages
 │   ├── alertmanager/              # Alertmanager client implementation
-│   └── service/                   # Business logic layer
+│   ├── config/                    # Operator configuration and selector parsing
+│   ├── enforce/                   # Silence enforcement rules
+│   ├── service/                   # Business logic layer
+│   └── tenancy/                   # Tenant extraction from Silence labels
 ├── config/                        # Kubernetes manifests and CRDs
+├── e2e/                           # End-to-end tests against a kind cluster
 ├── helm/                          # Helm chart for deployment
 └── docs/                          # Documentation
 ```
@@ -547,4 +559,4 @@ For security issues, please see [the security policy](SECURITY.md).
 
 This project is licensed under the Apache 2.0 License. See the [LICENSE](LICENSE) file for the full license text.
 
-Copyright (c) 2025 Giant Swarm GmbH
+Copyright 2016 - 2026 Giant Swarm GmbH
