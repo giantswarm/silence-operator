@@ -2,7 +2,7 @@
 #
 #    devctl
 #
-#    https://github.com/giantswarm/devctl/blob/66b4d346f056174d64f0f5642c4499de8078384d/pkg/gen/input/makefile/internal/file/Makefile.gen.app.mk.template
+#    https://github.com/giantswarm/devctl/blob/11596585582bbb8094c44d5da4c369120784397a/pkg/gen/input/makefile/internal/file/Makefile.gen.app.mk.template
 #
 
 ##@ App
@@ -60,7 +60,7 @@ check-env:
 ##@ Chart tests
 
 # renovate: datasource=github-releases depName=helm-unittest/helm-unittest
-HELM_UNITTEST_VERSION ?= v1.2.1
+HELM_UNITTEST_VERSION ?= v1.3.0
 HELM_UNITTEST_ATTEMPTS ?= 3
 HELM_UNITTEST_RETRY_DELAY ?= 5
 
