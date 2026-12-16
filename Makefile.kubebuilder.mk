@@ -26,7 +26,7 @@ ENVTEST_K8S_VERSION ?= $(shell go list -m -f "{{ .Version }}" k8s.io/api 2>/dev/
 
 # Code quality and development tool versions
 GOLANGCI_LINT_VERSION ?= v2.1.6
-GINKGO_VERSION ?= v2.23.4
+GINKGO_VERSION ?= v2.38.0
 
 # Directories
 API_DIR := $(shell [ -d api ] && echo api || echo pkg/apis)
