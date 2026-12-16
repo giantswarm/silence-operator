@@ -1,16 +1,16 @@
 # Reconcile flow
 
-This page shows what the `SilenceV2Reconciler` does with one `Silence` in the `observability.giantswarm.io/v1alpha2` API, from the event to the Alertmanager call.
+This page shows what the operator does with one `Silence` in the `observability.giantswarm.io/v1alpha2` API, from the event to the Alertmanager call.
 It covers v1alpha2 only, because the v1alpha1 controller has no namespace selector, no enforcement rules and no `startsAt` or `duration` fields.
 
-![Flowchart of the v1alpha2 reconcile flow in four lanes. Event filters and finalizer: a Silence event passes the silenceSelector and namespaceSelector filters or is ignored; a Silence that is being deleted goes to the deletion lane; otherwise the controller adds the finalizer. Deletion: when the finalizer is set, DeleteSilence resolves the tenant and deletes the Alertmanager silence by comment, then the controller removes the finalizer. Build the Alertmanager silence: build the silence from the matchers, comment and start time; resolve the end time from endsAt, then startsAt plus duration, then the valid-until annotation; apply the enforcement rules; resolve the tenant. SyncSilence: if no Alertmanager silence exists, create one when the end time is in the future; if one exists, delete it when the end time is in the past, update it when the matchers or the end time changed, and make no call otherwise.](images/reconciliation.png)
+![Flowchart of the reconcile flow in four lanes. Event filters and finalizer: a Silence event passes the silenceSelector and namespaceSelector filters or is ignored; a Silence that is being deleted goes to the deletion lane; otherwise the controller adds the finalizer. Deletion: when the finalizer is set, DeleteSilence resolves the tenant and deletes the Alertmanager silence by comment, then the controller removes the finalizer. Build the Alertmanager silence: build the silence from the matchers, comment and start time; resolve the end time from endsAt, then startsAt plus duration, then the valid-until annotation; apply the enforcement rules; resolve the tenant. SyncSilence: if no Alertmanager silence exists, create one when the end time is in the future; if one exists, delete it when the end time is in the past, update it when the matchers or the end time changed, and make no call otherwise.](images/reconciliation.png)
 
 ## How to read the diagram
 
 Read the lanes from top to bottom and the steps in each lane from left to right.
-Dark boxes are steps of the operator.
+White boxes with a gray border are steps of the operator.
 Diamonds are decisions.
-White boxes with a blue border are calls to the Alertmanager HTTP API.
+Light blue boxes are calls to the Alertmanager HTTP API.
 
 - **Event filters and finalizer.**
   The controller gets an event when a `Silence` is created, updated or deleted.
