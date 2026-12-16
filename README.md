@@ -145,10 +145,10 @@ namespaceSelector: "environment=production"
 ```
 
 **Examples:**
-- `"environment=production"` - Only watch namespaces labeled with `environment=production`
-- `"team=platform,tier=monitoring"` - Only watch namespaces with both labels
-- `"team notin (test,staging)"` - Watch namespaces except those with specified team labels
-- `""` - Watch all namespaces (default)
+- `"environment=production"` - Only reconcile `Silence` CRs in namespaces labeled with `environment=production`
+- `"team=platform,tier=monitoring"` - Only reconcile `Silence` CRs in namespaces with both labels
+- `"team notin (test,staging)"` - Reconcile `Silence` CRs in all namespaces except those with specified team labels
+- `""` - Reconcile `Silence` CRs in all namespaces (default)
 
 **Note:** The namespace selector provides an additional layer of filtering for the v2 controller, allowing you to restrict monitoring to specific namespace subsets. The v1 controller continues to process all cluster-scoped v1alpha1 resources regardless of this setting.
 
@@ -226,7 +226,7 @@ tenancy:
 # Only process silences for production workloads
 silenceSelector: "environment=production"
 
-# Only watch namespaces managed by the platform team
+# Only reconcile Silence CRs in namespaces managed by the platform team
 namespaceSelector: "team=platform,environment in (production,staging)"
 ```
 
