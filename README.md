@@ -199,6 +199,20 @@ enforcementRules:
 - Enforcement is evaluated at **`Silence` reconcile time**. If a namespace's labels change so that it starts or stops matching a rule, existing `Silence` resources in that namespace are not re-evaluated until they themselves change (are updated or re-reconciled). Enforcement is therefore eventually consistent with respect to namespace label changes.
 - This feature is orthogonal to [Mimir multi-tenancy](#mimir-multi-tenancy-configuration): enforcement rules scope _which alerts a silence can match_ via injected matchers, while Mimir tenancy routes silences to different Alertmanager tenants. They can be used together.
 
+### Deployment Values
+
+These Helm values configure the operator deployment:
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `replicas` | `1` | Number of operator pods. |
+| `extraArgs` | `[]` | Extra arguments passed to the operator container. |
+| `podLabels` | `{}` | Extra labels added to the operator pod. |
+| `podAnnotations` | `{}` | Extra annotations added to the operator pod. |
+| `networkPolicy.enabled` | `true` | Creates a network policy for the operator. |
+| `networkPolicy.flavor` | `"kubernetes"` | Network policy flavor: `kubernetes` or `cilium`. |
+| `podMonitor.enabled` | `true` | Creates a `PodMonitor` CR for the operator. |
+
 ### Complete Configuration Example
 
 ```yaml
@@ -347,6 +361,8 @@ v1alpha2 silences support three ways to control when a silence is active:
 `duration` accepts weeks (`w`), days (`d`), hours (`h`), minutes (`m`), and seconds (`s`), and units can be combined: `"7d"`, `"2w"`, `"1d12h"`, `"30m"`. Each unit may appear at most once, ordered from largest to smallest.
 
 When neither `endsAt` nor `duration` is set, the operator falls back to the `valid-until` annotation (migration path from v1alpha1), then to a 100-year default.
+
+When the end time of a silence is in the past, the operator deletes the matching Alertmanager silence and keeps the `Silence` CR. The operator creates no Alertmanager silence for a `Silence` CR whose end time has already passed.
 
 **Examples:**
 
@@ -547,6 +563,8 @@ Build the standard way.
 ```
 go build ./cmd
 ```
+
+See [docs/testing.md](docs/testing.md) for how to run and write the tests.
 
 ## Contributing & Reporting Bugs
 
