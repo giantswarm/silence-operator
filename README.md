@@ -193,6 +193,8 @@ enforcementRules:
 - Enforcement **only ever narrows a silence**: all user-supplied matchers are kept and the enforced matchers are appended. Alertmanager combines matchers with AND, so a user matcher that contradicts an enforced one on the same label (e.g. `cluster_id="staging"` with an enforced `cluster_id="prod"`) results in a silence that mutes nothing. When a user matcher uses the same label as an enforced matcher but differs from it, this is logged and a `MatcherOverridden` Kubernetes Event is emitted on the `Silence` resource.
 - An **empty** `namespaceSelector` (`{}`) matches **all** namespaces (standard Kubernetes semantics). This is the way to apply a rule everywhere, but beware of accidentally leaving a selector empty — the operator logs a startup warning for any match-all rule. It also logs a startup warning for any rule that injects no matcher: a rule with no `matchers` while `namespaceMatcherLabel` is empty.
 
+The [enforcement rules example](docs/enforcement-rules.md) shows three rules applied to one `Silence`.
+
 **Caveats:**
 
 - When `namespaceMatcherLabel` is set, alerts that carry **no** matching label (e.g. node- or cluster-level alerts without a `namespace` label) can no longer be silenced from a matching namespace, since the injected equality matcher will never match them. This is usually the desired isolation behavior.
