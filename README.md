@@ -15,10 +15,12 @@
 
 The Silence Operator automates the management of [Alertmanager](https://github.com/prometheus/alertmanager) [silences](https://prometheus.io/docs/alerting/latest/alertmanager/#silences) using Kubernetes Custom Resources. This allows you to define and manage silences declaratively, just like other Kubernetes objects, integrating them into your GitOps workflows.
 
+![Silences as code, in five steps. 1: write a Silence manifest and commit it to Git. 2: apply it with GitOps or kubectl, and it becomes a Silence CR in a namespace of the Kubernetes cluster. 3: the silence-operator creates the silence in Alertmanager via the HTTP API. 4: Alertmanager holds the silence and mutes the matching alerts. 5: the on-call engineer gets no notification. The silence ends in one of two ways. When the end time passes, Alertmanager expires the silence by itself and the operator has nothing to do. When the manifest is removed, the Silence CR is deleted and the silence-operator deletes the Alertmanager silence. Either way, the alert notifies again.](docs/images/silences-as-code.png)
+
 ## Prerequisites
 
 - Kubernetes 1.25+
-- Helm 3+
+- Helm 3.8+ for the OCI registry install (Helm 3.0+ is enough for the Helm repository install)
 
 ## Install
 
@@ -46,9 +48,9 @@ helm install [RELEASE_NAME] giantswarm/silence-operator
 You can customize the installation by providing your own values file or by overriding values on the command line. For example, to set the Alertmanager address and a silence selector:
 
 ```console
-helm install [RELEASE_NAME] giantswarm/silence-operator \\
-  --set alertmanagerAddress="http://my-alertmanager:9093" \\
-  --set silenceSelector="environment=production" \\
+helm install [RELEASE_NAME] giantswarm/silence-operator \
+  --set alertmanagerAddress="http://my-alertmanager:9093" \
+  --set silenceSelector="environment=production" \
   --set namespaceSelector="team=platform"
 ```
 
@@ -56,7 +58,7 @@ _See [helm install](https://helm.sh/docs/helm/helm_install/) for command documen
 
 ## CRDs
 
-CRDs are automatically created by this chart unless you set `install.crds: false` in its values.
+CRDs are automatically created by this chart unless you set `crds.install: false` in its values.
 If you need to manually deploy or update the CRDs, use the following commands:
 
 ```console
@@ -103,14 +105,15 @@ helm upgrade [RELEASE_NAME] oci://gsoci.azurecr.io/charts/giantswarm/silence-ope
 helm upgrade [RELEASE_NAME] giantswarm/silence-operator
 ```
 
-CRDs should be manually updated after upgrading:
+The chart updates both CRDs on upgrade.
+Update the CRDs manually only when `crds.install` is `false`:
 
 ```console
 # Update legacy cluster-scoped CRD (if using v1alpha1)
-kubectl apply --server-side -f https://raw.githubusercontent.com/giantswarm/silence-operator/main/config/crd/monitoring.giantswarm.io_silences.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/giantswarm/silence-operator/refs/heads/main/config/crd/bases/monitoring.giantswarm.io_silences.yaml
 
 # Update namespace-scoped CRD (if using v1alpha2)
-kubectl apply --server-side -f https://raw.githubusercontent.com/giantswarm/silence-operator/main/config/crd/observability.giantswarm.io_silences.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/giantswarm/silence-operator/refs/heads/main/config/crd/bases/observability.giantswarm.io_silences.yaml
 ```
 
 _See [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/) for command documentation._
@@ -136,7 +139,7 @@ silenceSelector: "environment=production,tier=frontend"
 
 ### Namespace Selector
 
-Restrict which namespaces the v2 controller watches for `Silence` CRs. This only applies to the namespace-scoped `observability.giantswarm.io/v1alpha2` API.
+The v2 controller reconciles only `Silence` CRs in namespaces that match this selector. This only applies to the namespace-scoped `observability.giantswarm.io/v1alpha2` API.
 
 ```yaml
 # values.yaml
@@ -144,10 +147,10 @@ namespaceSelector: "environment=production"
 ```
 
 **Examples:**
-- `"environment=production"` - Only watch namespaces labeled with `environment=production`
-- `"team=platform,tier=monitoring"` - Only watch namespaces with both labels
-- `"team notin (test,staging)"` - Watch namespaces except those with specified team labels
-- `""` - Watch all namespaces (default)
+- `"environment=production"` - Only reconcile `Silence` CRs in namespaces labeled with `environment=production`
+- `"team=platform,tier=monitoring"` - Only reconcile `Silence` CRs in namespaces with both labels
+- `"team notin (test,staging)"` - Reconcile `Silence` CRs in all namespaces except those with specified team labels
+- `""` - Reconcile `Silence` CRs in all namespaces (default)
 
 **Note:** The namespace selector provides an additional layer of filtering for the v2 controller, allowing you to restrict monitoring to specific namespace subsets. The v1 controller continues to process all cluster-scoped v1alpha1 resources regardless of this setting.
 
@@ -186,11 +189,13 @@ enforcementRules:
 
 **How it works:**
 
-- A rule applies if a namespace's labels match its `namespaceSelector` (OR across rules). If `rules` is empty, no enforcement is applied — this is the default.
+- A rule applies if a namespace's labels match its `namespaceSelector`. If `rules` is empty, no enforcement is applied — this is the default.
 - For a matching namespace, the rule's `matchers` are injected. Additionally, **if `namespaceMatcherLabel` is set**, an authoritative `<namespaceMatcherLabel>="<namespace>"` matcher is injected too. If it is empty (the default), no namespace matcher is added — Alertmanager has no notion of "namespace", so namespace scoping is strictly opt-in.
 - Rules are evaluated **top-to-bottom, first-match-wins**: a namespace matching multiple rules gets only the first matching rule's matchers. Order your rules accordingly.
 - Enforcement **only ever narrows a silence**: all user-supplied matchers are kept and the enforced matchers are appended. Alertmanager combines matchers with AND, so a user matcher that contradicts an enforced one on the same label (e.g. `cluster_id="staging"` with an enforced `cluster_id="prod"`) results in a silence that mutes nothing. When a user matcher uses the same label as an enforced matcher but differs from it, this is logged and a `MatcherOverridden` Kubernetes Event is emitted on the `Silence` resource.
-- An **empty** `namespaceSelector` (`{}`) matches **all** namespaces (standard Kubernetes semantics). This is the way to apply a rule everywhere, but beware of accidentally leaving a selector empty — the operator logs a startup warning for any match-all rule.
+- An **empty** `namespaceSelector` (`{}`) matches **all** namespaces (standard Kubernetes semantics). This is the way to apply a rule everywhere, but beware of accidentally leaving a selector empty — the operator logs a startup warning for any match-all rule. It also logs a startup warning for any rule that injects no matcher: a rule with no `matchers` while `namespaceMatcherLabel` is empty.
+
+The [enforcement rules example](docs/enforcement-rules.md) shows three rules applied to one `Silence`.
 
 **Caveats:**
 
@@ -198,18 +203,34 @@ enforcementRules:
 - Enforcement is evaluated at **`Silence` reconcile time**. If a namespace's labels change so that it starts or stops matching a rule, existing `Silence` resources in that namespace are not re-evaluated until they themselves change (are updated or re-reconciled). Enforcement is therefore eventually consistent with respect to namespace label changes.
 - This feature is orthogonal to [Mimir multi-tenancy](#mimir-multi-tenancy-configuration): enforcement rules scope _which alerts a silence can match_ via injected matchers, while Mimir tenancy routes silences to different Alertmanager tenants. They can be used together.
 
+### Deployment Values
+
+These Helm values configure the operator deployment:
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `replicas` | `1` | Number of operator pods. |
+| `extraArgs` | `[]` | Extra arguments passed to the operator container. |
+| `podLabels` | `{}` | Extra labels added to the operator pod. |
+| `podAnnotations` | `{}` | Extra annotations added to the operator pod. |
+| `networkPolicy.enabled` | `true` | Creates a network policy for the operator. |
+| `networkPolicy.flavor` | `"kubernetes"` | Network policy flavor: `kubernetes` or `cilium`. |
+| `podMonitor.enabled` | `true` | Creates a `PodMonitor` CR for the operator. |
+
 ### Complete Configuration Example
 
 ```yaml
 # values.yaml
 alertmanagerAddress: "http://alertmanager.monitoring.svc.cluster.local:9093"
 alertmanagerAuthentication: true
-alertmanagerDefaultTenant: "my-tenant"
+tenancy:
+  enabled: true
+  defaultTenant: "my-tenant"
 
 # Only process silences for production workloads
 silenceSelector: "environment=production"
 
-# Only watch namespaces managed by the platform team
+# Only reconcile Silence CRs in namespaces managed by the platform team
 namespaceSelector: "team=platform,environment in (production,staging)"
 ```
 
@@ -254,10 +275,9 @@ supports two API versions:
 - **v1alpha1** (legacy): [monitoring.giantswarm.io_silences.yaml](config/crd/bases/monitoring.giantswarm.io_silences.yaml)
 - **v1alpha2** (recommended): [observability.giantswarm.io_silences.yaml](config/crd/bases/observability.giantswarm.io_silences.yaml)
 
-The v1alpha1 CRD is deployed via [management-cluster-bases](https://github.com/giantswarm/management-cluster-bases/blob/9e17d416dd324e07d7784054237302707ba42dc3/bases/crds/giantswarm/kustomization.yaml#L6C1-L7C1) repository.
+Giant Swarm management clusters get both the v1alpha1 and the v1alpha2 CRD from the [management-cluster-bases](https://github.com/giantswarm/management-cluster-bases/blob/main/bases/crds/giantswarm/stages/testing/silence-operator/kustomization.yaml) repository.
 
-[crd]: https://kubernetes.io/docs/tasks/access-kubernetes-api/extend-api-custom-resource-definitions/
-[silence-crd]: api/v1alpha1/silence_types.go
+[crd]: https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/
 
 ### How does it work
 
@@ -270,13 +290,17 @@ The operator provides two filtering mechanisms:
 
 1. **Silence Filtering (`silenceSelector`):** Filters which `Silence` CRs the operator processes based on their labels. This applies to both v1alpha1 and v1alpha2 APIs. Set via `silenceSelector` in the Helm chart (e.g., `silenceSelector: "team=alpha"`). If empty, all `Silence` CRs are processed.
 
-2. **Namespace Filtering (`namespaceSelector`):** Restricts which namespaces the v2 controller watches for `Silence` CRs. Only applies to the namespace-scoped v1alpha2 API. Set via `namespaceSelector` in the Helm chart (e.g., `namespaceSelector: "environment=production"`). If empty, the v2 controller watches all namespaces.
+2. **Namespace Filtering (`namespaceSelector`):** The v2 controller reconciles only `Silence` CRs in namespaces that match the selector. Only applies to the namespace-scoped v1alpha2 API. Set via `namespaceSelector` in the Helm chart (e.g., `namespaceSelector: "environment=production"`). If empty, the v2 controller reconciles `Silence` CRs in all namespaces.
 
 The operator follows a layered architecture:
 
-- **Controller Layer** (`internal/controller/`): Handles Kubernetes-specific concerns such as CR reconciliation, finalizers, and status updates
+- **Entry Point** (`cmd/`): Holds `main.go`, which parses the flags and wires the controllers, the service and the Alertmanager client together
+- **Controller Layer** (`internal/controller/`): Handles Kubernetes-specific concerns such as CR reconciliation and finalizers
 - **Service Layer** (`pkg/service/`): Contains business logic for silence synchronization, including creation, updates, and deletion
 - **Alertmanager Client** (`pkg/alertmanager/`): Provides interface and implementation for Alertmanager API interactions
+- **Configuration** (`pkg/config/`): Holds the operator configuration and parses the silence and namespace selectors
+- **Enforcement** (`pkg/enforce/`): Loads the enforcement rules and injects the enforced matchers into v1alpha2 silences
+- **Tenancy** (`pkg/tenancy/`): Extracts the tenant of a `Silence` CR from its labels
 
 This separation ensures clean code organization, improved testability, and easier maintenance.
 
@@ -335,12 +359,14 @@ v1alpha2 silences support three ways to control when a silence is active:
 | Field | Type | Description |
 |-------|------|-------------|
 | `startsAt` | RFC 3339 timestamp | When the silence becomes active. Defaults to the object's creation time. |
-| `endsAt` | RFC 3339 timestamp | When the silence expires. Takes precedence over `duration`. |
+| `endsAt` | RFC 3339 timestamp | When the silence expires. |
 | `duration` | duration string | How long the silence is active from `startsAt`. Mutually exclusive with `endsAt`. |
 
 `duration` accepts weeks (`w`), days (`d`), hours (`h`), minutes (`m`), and seconds (`s`), and units can be combined: `"7d"`, `"2w"`, `"1d12h"`, `"30m"`. Each unit may appear at most once, ordered from largest to smallest.
 
 When neither `endsAt` nor `duration` is set, the operator falls back to the `valid-until` annotation (migration path from v1alpha1), then to a 100-year default.
+
+When the end time of a `Silence` CR moves into the past while its Alertmanager silence is still active, the operator deletes the Alertmanager silence and keeps the `Silence` CR. The operator ignores Alertmanager silences that have already expired, and it creates no Alertmanager silence for a `Silence` CR whose end time has passed.
 
 **Examples:**
 
@@ -365,7 +391,7 @@ spec:
 
 ## Mimir Multi-Tenancy Configuration
 
-The silence-operator supports multi-tenant configurations for Mimir Alermanager, allowing different teams or environments to manage their own silences independently.
+The silence-operator supports multi-tenant configurations for Mimir Alertmanager, allowing different teams or environments to manage their own silences independently.
 
 ### Tenancy Configuration
 
@@ -378,7 +404,11 @@ tenancy:
   enabled: true
   labelKey: "observability.giantswarm.io/tenant"
   defaultTenant: "default"
+```
 
+The chart also accepts the deprecated `alertmanagerDefaultTenant` value. Set either `tenancy.*` or `alertmanagerDefaultTenant`, not both. When `alertmanagerDefaultTenant` is set, the chart enables tenancy with that default tenant and ignores `tenancy.labelKey` and `tenancy.defaultTenant`.
+
+```yaml
 # Legacy configuration (deprecated but supported)
 alertmanagerDefaultTenant: "legacy-tenant"
 ```
@@ -389,7 +419,8 @@ alertmanagerDefaultTenant: "legacy-tenant"
 --tenancy-label-key="observability.giantswarm.io/tenant"
 --tenancy-default-tenant="default"
 
-# Legacy flag (deprecated but supported)
+# Legacy flag: sets a fixed X-Scope-OrgID header on requests that have no tenant.
+# It does not enable tenancy. The Helm chart does not set it.
 --alertmanager-default-tenant-id="legacy-tenant"
 ```
 
@@ -398,7 +429,7 @@ alertmanagerDefaultTenant: "legacy-tenant"
 When tenancy is enabled, the operator:
 
 1. **Extracts tenant information** from the Silence resource using the configured label key
-2. **Uses tenant-specific Alertmanager clients** that include the `X-Scope-OrgID` header
+2. **Sets the tenant as the `X-Scope-OrgID` header** on each request of its single Alertmanager client
 3. **Falls back to the default tenant** when no tenant label is found on the resource
 
 **Example with tenant label:**
@@ -466,14 +497,16 @@ The silence-operator follows a clean architecture pattern with clear separation 
 
 ### Data Flow
 
-1. **Conversion**: Controllers convert Kubernetes CRs to `alertmanager.Silence` objects using `getSilenceFromCR()` methods
-2. **Business Logic**: Controllers call `SilenceService` methods (`CreateOrUpdateSilence`, `DeleteSilence`)
+1. **Conversion**: Controllers convert Kubernetes CRs to `alertmanager.Silence` objects using `getSilenceFromCR()`
+2. **Business Logic**: Controllers call `SilenceService` methods (`SyncSilence`, `DeleteSilence`)
 3. **Alertmanager Operations**: Service layer uses the `alertmanager.Client` interface to interact with Alertmanager
 4. **Error Handling**: Simple error returns propagate back through the layers for Kubernetes to handle retries
 
+The [reconcile flow](docs/reconciliation.md) shows each step for one v1alpha2 `Silence`, from the event to the Alertmanager call.
+
 ### Dependency Injection
 
-The service is instantiated in `main.go` and injected into controllers via constructor dependency injection, enabling:
+The service is instantiated in `cmd/main.go` and injected into controllers via constructor dependency injection, enabling:
 - Shared business logic between v1alpha1 and v1alpha2 controllers
 - Easier testing through interface mocking
 - Clear separation between Kubernetes concerns and business logic
@@ -487,14 +520,19 @@ silence-operator/
 ├── api/                             # API definitions and schemas
 │   ├── v1alpha1/                   # Legacy cluster-scoped API
 │   └── v1alpha2/                   # New namespace-scoped API
+├── cmd/                             # Operator entry point (main.go)
 ├── internal/controller/            # Kubernetes controllers
 │   ├── silence_controller.go       # v1alpha1 controller (legacy)
 │   ├── silence_v2_controller.go    # v1alpha2 controller (recommended)
 │   └── testutils/                  # Test utilities and mocks
 ├── pkg/                            # Reusable packages
 │   ├── alertmanager/              # Alertmanager client implementation
-│   └── service/                   # Business logic layer
+│   ├── config/                    # Operator configuration and selector parsing
+│   ├── enforce/                   # Silence enforcement rules
+│   ├── service/                   # Business logic layer
+│   └── tenancy/                   # Tenant extraction from Silence labels
 ├── config/                        # Kubernetes manifests and CRDs
+├── e2e/                           # End-to-end tests against a kind cluster
 ├── helm/                          # Helm chart for deployment
 └── docs/                          # Documentation
 ```
@@ -526,16 +564,17 @@ https://github.com/giantswarm/silence-operator/releases/latest
 
 Clone the git repository: https://github.com/giantswarm/silence-operator.git
 
-Download the latest docker image from here:
-https://quay.io/repository/giantswarm/silence-operator
+The container image is published to `gsoci.azurecr.io/giantswarm/silence-operator`.
 
 ### How to build
 
 Build the standard way.
 
 ```
-go build github.com/giantswarm/silence-operator
+go build -o silence-operator ./cmd
 ```
+
+See [docs/testing.md](docs/testing.md) for how to run and write the tests.
 
 ## Contributing & Reporting Bugs
 
@@ -548,4 +587,4 @@ For security issues, please see [the security policy](SECURITY.md).
 
 This project is licensed under the Apache 2.0 License. See the [LICENSE](LICENSE) file for the full license text.
 
-Copyright (c) 2025 Giant Swarm GmbH
+Copyright 2016 - 2026 Giant Swarm GmbH
