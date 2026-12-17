@@ -404,7 +404,11 @@ tenancy:
   enabled: true
   labelKey: "observability.giantswarm.io/tenant"
   defaultTenant: "default"
+```
 
+The chart also accepts the deprecated `alertmanagerDefaultTenant` value. Set either `tenancy.*` or `alertmanagerDefaultTenant`, not both. When `alertmanagerDefaultTenant` is set, the chart enables tenancy with that default tenant and ignores `tenancy.labelKey` and `tenancy.defaultTenant`.
+
+```yaml
 # Legacy configuration (deprecated but supported)
 alertmanagerDefaultTenant: "legacy-tenant"
 ```
