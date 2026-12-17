@@ -43,8 +43,8 @@ tenancy:
 # Example: 'environment=production,tier=frontend'
 silenceSelector: ""
 
-# Label selector to restrict which namespaces the v2 controller watches.
-# If empty, the v2 controller will watch all namespaces.
+# Label selector to restrict the namespaces whose Silence CRs the v2 controller reconciles.
+# If empty, the v2 controller reconciles Silence CRs in all namespaces.
 # Example: 'environment=production' or 'team=platform,tier=monitoring'
 namespaceSelector: ""
 

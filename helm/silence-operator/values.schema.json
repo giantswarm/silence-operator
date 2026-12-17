@@ -43,7 +43,7 @@
         "namespaceSelector": {
             "type": "string",
             "default": "",
-            "description": "Label selector to restrict which namespaces the v2 controller watches (e.g., 'environment=production,team=platform')."
+            "description": "Label selector to restrict the namespaces whose Silence CRs the v2 controller reconciles (e.g., 'environment=production,team=platform')."
         },
         "enforcementRules": {
             "type": "object",
