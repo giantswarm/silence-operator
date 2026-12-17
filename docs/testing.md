@@ -217,17 +217,29 @@ func TestSilenceService_SyncSilence(t *testing.T) {
 
 ### Mock Alertmanager Usage
 
+`testutils.MockAlertmanagerServer` serves the Alertmanager silences API (`GET` and `POST /api/v2/silences`, `DELETE /api/v2/silence/{id}`) from an in-memory store.
+
 ```go
-// Create and start mock
-mockAM := testutils.NewMockAlertmanager()
-mockAM.Start()
-defer mockAM.Stop()
+// Start the mock server and stop it at the end of the test
+mockAM := testutils.NewMockAlertmanagerServer()
+defer mockAM.Close()
 
-// Configure responses
-mockAM.SetResponse("/api/v2/silences", http.StatusOK, silenceList)
+// Seed the server with an existing silence
+mockAM.AddSilence(&alertmanager.Silence{
+    Comment:  "existing",
+    StartsAt: time.Now(),
+    EndsAt:   time.Now().Add(time.Hour),
+})
 
-// Verify calls
-Expect(mockAM.GetRequestCount("POST", "/api/v2/silences")).To(Equal(1))
+// Get an Alertmanager client that talks to the mock server
+amClient, err := mockAM.GetAlertmanager()
+Expect(err).NotTo(HaveOccurred())
+svc := service.NewSilenceService(amClient)
+
+// ... exercise the service ...
+
+// Inspect the silences the code under test created or deleted
+Expect(mockAM.GetSilences()).To(HaveLen(1))
 ```
 
 ### Migration Script Testing
