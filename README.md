@@ -15,6 +15,8 @@
 
 The Silence Operator automates the management of [Alertmanager](https://github.com/prometheus/alertmanager) [silences](https://prometheus.io/docs/alerting/latest/alertmanager/#silences) using Kubernetes Custom Resources. This allows you to define and manage silences declaratively, just like other Kubernetes objects, integrating them into your GitOps workflows.
 
+![Silences as code, in five steps. 1: write a Silence manifest and commit it to Git. 2: apply it with GitOps or kubectl, and it becomes a Silence CR in a namespace of the Kubernetes cluster. 3: the silence-operator creates the silence in Alertmanager via the HTTP API. 4: Alertmanager holds the silence and mutes the matching alerts. 5: the on-call engineer gets no notification. The silence ends in one of two ways. When the end time passes, Alertmanager expires the silence by itself and the operator has nothing to do. When the manifest is removed, the Silence CR is deleted and the silence-operator deletes the Alertmanager silence. Either way, the alert notifies again.](docs/images/silences-as-code.png)
+
 ## Prerequisites
 
 - Kubernetes 1.25+
@@ -192,6 +194,8 @@ enforcementRules:
 - Rules are evaluated **top-to-bottom, first-match-wins**: a namespace matching multiple rules gets only the first matching rule's matchers. Order your rules accordingly.
 - Enforcement **only ever narrows a silence**: all user-supplied matchers are kept and the enforced matchers are appended. Alertmanager combines matchers with AND, so a user matcher that contradicts an enforced one on the same label (e.g. `cluster_id="staging"` with an enforced `cluster_id="prod"`) results in a silence that mutes nothing. When a user matcher uses the same label as an enforced matcher but differs from it, this is logged and a `MatcherOverridden` Kubernetes Event is emitted on the `Silence` resource.
 - An **empty** `namespaceSelector` (`{}`) matches **all** namespaces (standard Kubernetes semantics). This is the way to apply a rule everywhere, but beware of accidentally leaving a selector empty — the operator logs a startup warning for any match-all rule. It also logs a startup warning for any rule that injects no matcher: a rule with no `matchers` while `namespaceMatcherLabel` is empty.
+
+The [enforcement rules example](docs/enforcement-rules.md) shows three rules applied to one `Silence`.
 
 **Caveats:**
 
@@ -493,6 +497,8 @@ The silence-operator follows a clean architecture pattern with clear separation 
 2. **Business Logic**: Controllers call `SilenceService` methods (`SyncSilence`, `DeleteSilence`)
 3. **Alertmanager Operations**: Service layer uses the `alertmanager.Client` interface to interact with Alertmanager
 4. **Error Handling**: Simple error returns propagate back through the layers for Kubernetes to handle retries
+
+The [reconcile flow](docs/reconciliation.md) shows each step for one v1alpha2 `Silence`, from the event to the Alertmanager call.
 
 ### Dependency Injection
 
